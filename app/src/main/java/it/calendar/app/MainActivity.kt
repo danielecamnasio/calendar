@@ -561,27 +561,63 @@ class MainActivity : Activity() {
         }
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(14), dp(6), dp(14)) })
         val ncUrl = prefs.getString("nc_url", null)
-        p.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 19f, true)
-            .apply { setPadding(dp(16), dp(6), 0, 0) })
-        p.addView(txt(ncUrl ?: "Tocca per collegare il tuo calendario", 14f, false, muted)
-            .apply { setPadding(dp(16), dp(2), 0, dp(8)); setOnClickListener { d.dismiss(); accountDialog() } })
+        val ncUser = prefs.getString("nc_user", "")!!
+        val calBox = col()
+        val accountRow = row().apply { setPadding(dp(16), dp(10), dp(12), dp(10)) }
+        accountRow.addView(txt("☁", 22f, true, Color.WHITE).apply {
+            gravity = Gravity.CENTER; background = shape(accent, 14)
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(14) })
+        val accountTexts = col()
+        accountTexts.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 20f, true))
+        accountTexts.addView(txt(if (ncUrl == null) "Tocca per collegare" else ncUser, 14f, false, muted))
+        accountRow.addView(accountTexts, LinearLayout.LayoutParams(0, -2, 1f))
+        val chevron = txt("⌃", 20f, false, muted)
+        accountRow.addView(chevron)
+        accountRow.setOnClickListener {
+            if (ncUrl == null) { d.dismiss(); accountDialog() }
+            else {
+                val show = calBox.visibility != View.VISIBLE
+                calBox.visibility = if (show) View.VISIBLE else View.GONE
+                chevron.text = if (show) "⌃" else "⌄"
+            }
+        }
+        p.addView(accountRow)
         val calNames = (calendars.map { it.name } + events.map { it.calendar }).distinct()
         calNames.forEach { name ->
             val visible = name !in hiddenCals
-            val item = row().apply { setPadding(dp(16), dp(12), dp(12), dp(12)) }
-            item.addView(txt(if (visible) "✓" else "○", 17f, true, Color.WHITE).apply {
-                gravity = Gravity.CENTER; background = shape(accent, 14)
-            }, LinearLayout.LayoutParams(dp(28), dp(28)))
-            item.addView(txt("  $name", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+            val color = calendars.firstOrNull { it.name == name }?.color ?: accent
+            val item = row().apply { setPadding(dp(20), dp(12), dp(12), dp(12)) }
+            item.addView(txt(if (visible) "✓" else "", 16f, true, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    if (visible) setColor(color) else { setColor(Color.TRANSPARENT); setStroke(dp(2), muted) }
+                }
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(14) })
+            item.addView(txt(name, 18f), LinearLayout.LayoutParams(0, -2, 1f))
             item.setOnClickListener {
                 if (visible) hiddenCals.add(name) else hiddenCals.remove(name)
                 prefs.edit().putStringSet("hidden", hiddenCals).apply(); d.dismiss(); render()
             }
-            p.addView(item)
+            calBox.addView(item)
         }
-        if (ncUrl != null) p.addView(txt("Sincronizza ora", 17f, true, accent).apply {
-            setPadding(dp(16), dp(14), 0, dp(6)); setOnClickListener { d.dismiss(); syncNextcloud(true) }
-        })
+        p.addView(calBox)
+        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(14), dp(6), dp(10)) })
+        val trashRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
+            setOnClickListener { d.dismiss(); Toast.makeText(this@MainActivity, "Cestino: in arrivo", Toast.LENGTH_SHORT).show() } }
+        trashRow.addView(txt("🗑", 20f), LinearLayout.LayoutParams(dp(40), -2))
+        trashRow.addView(txt("Cestino", 19f))
+        p.addView(trashRow)
+        val syncRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
+            setOnClickListener { d.dismiss(); syncNextcloud(true) } }
+        syncRow.addView(txt("⟳", 22f), LinearLayout.LayoutParams(dp(40), -2))
+        syncRow.addView(txt("Sincronizza adesso", 19f))
+        p.addView(syncRow)
+        p.addView(txt("Gestisci calendari", 17f, true, Color.WHITE).apply {
+            gravity = Gravity.CENTER; background = shape(0xff5b4a68.toInt(), 28)
+            setPadding(dp(20), dp(15), dp(20), dp(15))
+            setOnClickListener { d.dismiss(); accountDialog() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(18), dp(18), dp(18), dp(8)) })
         var menuDownX = 0f
         p.setOnTouchListener { _, ev ->
             when (ev.action) {
