@@ -533,25 +533,26 @@ class MainActivity : Activity() {
     private fun sideMenu() {
         val d = Dialog(this)
         val p = col().apply {
-            background = shape(if (dark) 0xff211a14.toInt() else 0xffffffff.toInt(), 24)
+            background = shape(if (dark) 0xe6211a14.toInt() else 0xe6ffffff.toInt(), 0)
             setPadding(dp(16), dp(16), dp(16), dp(20))
         }
         val head = row().apply { gravity = Gravity.END }
-        head.addView(txt("⚙", 24f, false, muted).apply {
+        head.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_menu_gear); setColorFilter(ink)
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Impostazioni"
             setOnClickListener { d.dismiss(); accountDialog() }
-        })
+        }, LinearLayout.LayoutParams(dp(46), dp(38)))
         p.addView(head)
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
-        val views = listOf(Triple("year", "Anno", "▦"), Triple("month", "Mese", "▤"),
-            Triple("week", "Settimana", "▥"), Triple("day", "Giorno", "▢"), Triple("agenda", "Programma", "☰"))
+        val views = listOf(Triple("year", "Anno", R.drawable.ic_menu_year), Triple("month", "Mese", R.drawable.ic_menu_month),
+            Triple("week", "Settimana", R.drawable.ic_menu_week), Triple("day", "Giorno", R.drawable.ic_menu_day), Triple("agenda", "Programma", R.drawable.ic_menu_agenda))
         views.forEach { (mode, label, icon) ->
             val item = row().apply {
                 setPadding(dp(16), dp(14), dp(12), dp(14))
                 if (mode == viewMode) background = shape(if (dark) 0xff3a332c.toInt() else 0xffececf1.toInt(), 14)
                 setOnClickListener { viewMode = mode; d.dismiss(); render() }
             }
-            item.addView(txt(icon, 21f, true), LinearLayout.LayoutParams(dp(40), -2))
+            item.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(14) })
             item.addView(txt(label, 20f, mode == viewMode))
             p.addView(item)
         }
@@ -592,7 +593,7 @@ class MainActivity : Activity() {
         d.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setGravity(Gravity.LEFT or Gravity.TOP)
-            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), android.view.WindowManager.LayoutParams.MATCH_PARENT)
         }
         d.show()
     }
