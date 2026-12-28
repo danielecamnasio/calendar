@@ -117,6 +117,12 @@ class MainActivity : Activity() {
         text = s; textSize = z; setTextColor(c); if (b) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private fun divider() = View(this).apply { setBackgroundColor(line) }
+    private fun dottedDivider() = View(this).apply {
+        background = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(2), if (dark) 0xff6b6259.toInt() else 0xffc9c9d1.toInt(), dp(2).toFloat(), dp(5).toFloat())
+        }
+    }
 
     private var touchDownX = 0f; private var touchDownY = 0f
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -126,6 +132,7 @@ class MainActivity : Activity() {
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.x - touchDownX; val dy = ev.y - touchDownY
                     if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2) {
+                        if (touchDownX < dp(28) && dx > 0) { sideMenu(); return true }
                         if (ev.y < resources.displayMetrics.heightPixels / 2) {
                             cursorMonth = if (dx < 0) cursorMonth.plusMonths(1) else cursorMonth.minusMonths(1)
                             val f = cursorMonth.atDay(1)
@@ -535,16 +542,20 @@ class MainActivity : Activity() {
             setOnClickListener { d.dismiss(); accountDialog() }
         })
         p.addView(head)
-        val views = listOf("year" to "Anno", "month" to "Mese", "week" to "Settimana", "day" to "Giorno", "agenda" to "Programma")
-        views.forEach { (mode, label) ->
-            val item = txt(label, 20f, mode == viewMode).apply {
-                setPadding(dp(16), dp(15), dp(12), dp(15))
+        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
+        val views = listOf(Triple("year", "Anno", "▦"), Triple("month", "Mese", "▤"),
+            Triple("week", "Settimana", "▥"), Triple("day", "Giorno", "▢"), Triple("agenda", "Programma", "☰"))
+        views.forEach { (mode, label, icon) ->
+            val item = row().apply {
+                setPadding(dp(16), dp(14), dp(12), dp(14))
                 if (mode == viewMode) background = shape(if (dark) 0xff3a332c.toInt() else 0xffececf1.toInt(), 14)
                 setOnClickListener { viewMode = mode; d.dismiss(); render() }
             }
+            item.addView(txt(icon, 21f, true), LinearLayout.LayoutParams(dp(40), -2))
+            item.addView(txt(label, 20f, mode == viewMode))
             p.addView(item)
         }
-        p.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(14), 0, dp(14)) })
+        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(6), dp(14), dp(6), dp(14)) })
         val ncUrl = prefs.getString("nc_url", null)
         p.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 19f, true)
             .apply { setPadding(dp(16), dp(6), 0, 0) })
@@ -567,7 +578,16 @@ class MainActivity : Activity() {
         if (ncUrl != null) p.addView(txt("Sincronizza ora", 17f, true, accent).apply {
             setPadding(dp(16), dp(14), 0, dp(6)); setOnClickListener { d.dismiss(); syncNextcloud(true) }
         })
+        var menuDownX = 0f
+        p.setOnTouchListener { _, ev ->
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> menuDownX = ev.x
+                android.view.MotionEvent.ACTION_UP -> if (menuDownX - ev.x > dp(60)) d.dismiss()
+            }; false
+        }
         val scroll = ScrollView(this); scroll.addView(p)
+        p.translationX = -(resources.displayMetrics.widthPixels * 0.86f)
+        p.post { p.animate().translationX(0f).setDuration(240).start() }
         d.setContentView(scroll)
         d.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
