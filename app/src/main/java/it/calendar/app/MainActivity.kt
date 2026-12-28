@@ -321,14 +321,14 @@ class MainActivity : Activity() {
                 val d = start.plusDays((week * 7 + dow).toLong())
                 val inMonth = YearMonth.from(d) == cursorMonth
                 val cell = col().apply {
-                    background = shape(card, 10)
+                    background = shape(if (inMonth) card else if (dark) 0xff0c0c0e.toInt() else 0xffececf0.toInt(), 10)
                     if (d == selected) (background as GradientDrawable).setStroke(dp(1), muted)
                     setPadding(dp(4), dp(5), dp(4), dp(4))
                     setOnClickListener { selected = d; cursorMonth = YearMonth.from(d); render() }
                     setOnLongClickListener { editor(null, d); true }
                 }
                 val num = txt(d.dayOfMonth.toString(), 16f, d == LocalDate.now(),
-                    when { !inMonth -> muted; dow == 6 -> red; else -> ink }).apply { gravity = Gravity.CENTER }
+                    when { dow == 6 -> if (inMonth) red else 0xff8a3438.toInt(); !inMonth -> if (dark) 0xff55555c.toInt() else 0xffb9b9c0.toInt(); else -> ink }).apply { gravity = Gravity.CENTER }
                 if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
                     num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
                 cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
@@ -342,17 +342,10 @@ class MainActivity : Activity() {
             }
             grid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
         }
-        // frecce mese
-        val nav = row().apply { gravity = Gravity.CENTER }
-        nav.addView(txt("‹", 28f).apply { setPadding(dp(20), dp(4), dp(20), dp(4))
-            setOnClickListener { cursorMonth = cursorMonth.minusMonths(1); render() } })
-        nav.addView(txt(monthName(cursorMonth) + " " + cursorMonth.year, 15f, false, muted))
-        nav.addView(txt("›", 28f).apply { setPadding(dp(20), dp(4), dp(20), dp(4))
-            setOnClickListener { cursorMonth = cursorMonth.plusMonths(1); render() } })
-        body.addView(nav)
-        body.addView(txt(selected.dayOfMonth.toString() + "  " +
-            selected.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).uppercase(itLocale), 26f, true)
-            .apply { setPadding(dp(4), dp(10), 0, dp(8)) })
+        val selHead = row().apply { setPadding(dp(4), dp(12), 0, dp(8)) }
+        selHead.addView(txt(selected.dayOfMonth.toString(), 24f, true))
+        selHead.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).uppercase(itLocale), 15f, true))
+        body.addView(selHead)
         val dayEvents = eventsOn(selected)
         if (dayEvents.isEmpty()) body.addView(txt("Nessun evento\nBuona giornata!", 16f, false, muted)
             .apply { gravity = Gravity.CENTER; setPadding(0, dp(26), 0, dp(26)) })
