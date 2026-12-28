@@ -693,7 +693,7 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         buttons.addView(txt("Collega", 15f, true, Color.WHITE).apply {
-            gravity = Gravity.CENTER; setSingleLine(true); background = shape(accent, 24); setPadding(dp(12), dp(14), dp(12), dp(14))
+            gravity = Gravity.CENTER; setSingleLine(true); background = shape(0xff0aa06e.toInt(), 24); setPadding(dp(12), dp(14), dp(12), dp(14))
             setOnClickListener {
                 var url = urlIn.text.toString().trim().trimEnd('/')
                 if (url.isNotBlank() && !url.startsWith("http")) url = "https://$url"
