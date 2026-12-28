@@ -623,11 +623,13 @@ class MainActivity : Activity() {
         syncRow.addView(txt("⟳", 22f), LinearLayout.LayoutParams(dp(40), -2))
         syncRow.addView(txt("Sincronizza adesso", 19f))
         p.addView(syncRow)
-        p.addView(txt("Aggiungi calendario  +", 17f, true, Color.WHITE).apply {
-            gravity = Gravity.CENTER; background = shape(0xff5b4a68.toInt(), 28)
-            setPadding(dp(20), dp(15), dp(20), dp(15))
+        val addCalPill = row().apply {
+            background = shape(0xff5b4a68.toInt(), 28); setPadding(dp(20), dp(10), dp(20), dp(10))
             setOnClickListener { d.dismiss(); accountDialog() }
-        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(18), dp(18), dp(18), dp(8)) })
+        }
+        addCalPill.addView(txt("Aggiungi calendario", 17f, true, Color.WHITE), LinearLayout.LayoutParams(0, -2, 1f))
+        addCalPill.addView(txt("+", 30f, false, Color.WHITE))
+        p.addView(addCalPill, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(18), dp(18), dp(18), dp(8)) })
         var menuDownX = 0f
         p.setOnTouchListener { _, ev ->
             when (ev.action) {
