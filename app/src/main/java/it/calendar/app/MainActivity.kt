@@ -266,7 +266,7 @@ class MainActivity : Activity() {
 
     private fun header(): View {
         val h = row().apply { setPadding(dp(10), dp(10), dp(14), dp(8)) }
-        h.addView(txt("☰", 24f).apply {
+        h.addView(txt("☰", 20f).apply {
             setPadding(dp(10), dp(6), dp(10), dp(6)); contentDescription = "Menu"
             setOnClickListener { sideMenu() }
         })
@@ -275,12 +275,12 @@ class MainActivity : Activity() {
             "agenda" -> "Programma"
             else -> monthName(cursorMonth)
         }
-        h.addView(txt(title, 27f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        h.addView(txt("⌕", 26f).apply {
+        h.addView(txt(title, 23f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        h.addView(txt("⌕", 34f).apply { scaleX = -1f
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Cerca"
             setOnClickListener { searchDialog() }
         })
-        val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 15f, true).apply {
+        val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 13f, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT); cornerRadius = dp(8).toFloat(); setStroke(dp(2), ink)
@@ -288,7 +288,7 @@ class MainActivity : Activity() {
             contentDescription = "Oggi"
             setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); render() }
         }
-        h.addView(todayBox, LinearLayout.LayoutParams(dp(38), dp(38)))
+        h.addView(todayBox, LinearLayout.LayoutParams(dp(32), dp(32)))
         return h
     }
 
