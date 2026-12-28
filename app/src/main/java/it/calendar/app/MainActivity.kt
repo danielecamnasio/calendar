@@ -1,0 +1,945 @@
+package it.calendar.app
+
+import android.app.*
+import android.content.*
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.*
+
+data class CalEvent(
+    var id: String = UUID.randomUUID().toString(),
+    var title: String = "",
+    var start: Long = System.currentTimeMillis(),
+    var end: Long = System.currentTimeMillis() + 3600000,
+    var allDay: Boolean = false,
+    var location: String = "",
+    var notes: String = "",
+    var calendar: String = "Calendario",
+    var calendarUrl: String = "",
+    var reminderMin: Int = 10,
+    var repeat: String = "none",
+    var isReminder: Boolean = false,
+    var href: String = "",
+    var color: Int = 0xff3b82f6.toInt()
+)
+
+data class CalInfo(val name: String, val url: String, val color: Int)
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val title = intent.getStringExtra("title") ?: "Promemoria"
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(
+            NotificationChannel("reminders", "Promemoria", NotificationManager.IMPORTANCE_HIGH))
+        val n = Notification.Builder(ctx, "reminders")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title).setContentText("Calendario").setAutoCancel(true).build()
+        runCatching { nm.notify((System.currentTimeMillis() % 100000).toInt(), n) }
+    }
+}
+
+class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("calendar", MODE_PRIVATE) }
+    private var viewMode = "month" // year month week day agenda
+    private var selected: LocalDate = LocalDate.now()
+    private var cursorMonth: YearMonth = YearMonth.now()
+    private var events = mutableListOf<CalEvent>()
+    private var calendars = mutableListOf<CalInfo>()
+    private var hiddenCals = mutableSetOf<String>()
+    private var searchQuery = ""
+
+    private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private val bg get() = if (dark) 0xff000000.toInt() else 0xfff7f7f9.toInt()
+    private val card get() = if (dark) 0xff171719.toInt() else 0xffffffff.toInt()
+    private val ink get() = if (dark) 0xffffffff.toInt() else 0xff111114.toInt()
+    private val muted get() = if (dark) 0xffa7a7ad.toInt() else 0xff6e6e73.toInt()
+    private val line get() = if (dark) 0xff2c2c2e.toInt() else 0xffe3e3e8.toInt()
+    private val accent = 0xff7d2dfe.toInt()
+    private val red = 0xffe5484d.toInt()
+    private val itLocale = Locale.ITALY
+
+    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    private fun col() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    private fun shape(c: Int, r: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat() }
+    private fun txt(s: String, z: Float = 16f, b: Boolean = false, c: Int = ink) = TextView(this).apply {
+        text = s; textSize = z; setTextColor(c); if (b) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+    private fun divider() = View(this).apply { setBackgroundColor(line) }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        loadLocal()
+        hiddenCals = prefs.getStringSet("hidden", emptySet())!!.toMutableSet()
+        if (Build.VERSION.SDK_INT >= 33) runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1) }
+        render()
+        if (prefs.getString("nc_url", null) != null) syncNextcloud(false)
+    }
+
+    // ---------- storage ----------
+    private fun loadLocal() {
+        events.clear()
+        val raw = prefs.getString("events", "[]")!!
+        val arr = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            events.add(CalEvent(
+                o.optString("id", UUID.randomUUID().toString()), o.optString("title"),
+                o.optLong("start"), o.optLong("end"), o.optBoolean("allDay"),
+                o.optString("location"), o.optString("notes"), o.optString("calendar", "Calendario"),
+                o.optString("calendarUrl"), o.optInt("reminderMin", 10), o.optString("repeat", "none"),
+                o.optBoolean("isReminder"), o.optString("href"), o.optInt("color", 0xff3b82f6.toInt())))
+        }
+    }
+    private fun saveLocal() {
+        val arr = JSONArray()
+        events.filter { it.href.isEmpty() }.forEach { e ->
+            arr.put(JSONObject().apply {
+                put("id", e.id); put("title", e.title); put("start", e.start); put("end", e.end)
+                put("allDay", e.allDay); put("location", e.location); put("notes", e.notes)
+                put("calendar", e.calendar); put("calendarUrl", e.calendarUrl)
+                put("reminderMin", e.reminderMin); put("repeat", e.repeat)
+                put("isReminder", e.isReminder); put("href", e.href); put("color", e.color)
+            })
+        }
+        prefs.edit().putString("events", arr.toString()).apply()
+    }
+
+    private fun scheduleReminder(e: CalEvent) {
+        if (e.reminderMin < 0) return
+        val at = e.start - e.reminderMin * 60000L
+        if (at <= System.currentTimeMillis()) return
+        val am = getSystemService(ALARM_SERVICE) as AlarmManager
+        val pi = PendingIntent.getBroadcast(this, e.id.hashCode(),
+            Intent(this, ReminderReceiver::class.java).putExtra("title", e.title),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 31 && am.canScheduleExactAlarms())
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        }
+    }
+
+    // ---------- helpers ----------
+    private fun dateOf(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate()
+    private fun timeOf(ms: Long): LocalTime = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime()
+    private fun msOf(d: LocalDate, t: LocalTime): Long = d.atTime(t).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private fun fmtTime(ms: Long) = String.format(itLocale, "%02d:%02d", timeOf(ms).hour, timeOf(ms).minute)
+    private fun monthName(ym: YearMonth) = ym.month.getDisplayName(TextStyle.FULL, itLocale)
+    private fun dayShort(d: LocalDate) = d.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).replace(".", "") +
+        ", " + d.dayOfMonth + " " + d.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", "")
+
+    private fun occurrences(e: CalEvent, from: LocalDate, to: LocalDate): List<CalEvent> {
+        val startDate = dateOf(e.start); val dur = e.end - e.start
+        if (e.repeat == "none") {
+            val endDate = dateOf(maxOf(e.start, e.end - 1))
+            return if (!endDate.isBefore(from) && !startDate.isAfter(to)) listOf(e) else emptyList()
+        }
+        val out = mutableListOf<CalEvent>(); var d = startDate; var guard = 0
+        while (!d.isAfter(to) && guard++ < 400) {
+            if (!d.isBefore(from)) {
+                val s = msOf(d, timeOf(e.start))
+                out.add(e.copy(start = s, end = s + dur))
+            }
+            d = when (e.repeat) {
+                "daily" -> d.plusDays(1); "weekly" -> d.plusWeeks(1)
+                "monthly" -> d.plusMonths(1); "yearly" -> d.plusYears(1); else -> break
+            }
+        }
+        return out
+    }
+    private fun eventsBetween(from: LocalDate, to: LocalDate): List<CalEvent> =
+        events.filter { it.calendar !in hiddenCals }
+            .filter { searchQuery.isBlank() || it.title.contains(searchQuery, true) }
+            .flatMap { occurrences(it, from, to) }
+            .sortedWith(compareBy({ it.start }, { it.title.lowercase() }))
+    private fun eventsOn(d: LocalDate) = eventsBetween(d, d)
+
+    // ---------- UI ----------
+    private fun render() {
+        window.statusBarColor = bg; window.navigationBarColor = bg
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val root = FrameLayout(this).apply { setBackgroundColor(bg) }
+        root.setOnApplyWindowInsetsListener { v, i ->
+            val bars = i.getInsets(WindowInsets.Type.systemBars()); v.setPadding(bars.left, bars.top, bars.right, bars.bottom); i
+        }
+        val main = col()
+        main.addView(header())
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val body = col().apply { setPadding(dp(14), dp(6), dp(14), dp(110)) }
+        when (viewMode) {
+            "year" -> yearView(body)
+            "week" -> weekView(body)
+            "day" -> dayView(body)
+            "agenda" -> agendaView(body)
+            else -> monthView(body)
+        }
+        scroll.addView(body)
+        main.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(main, FrameLayout.LayoutParams(-1, -1))
+        // pillola aggiungi
+        val add = row().apply {
+            background = shape(if (dark) 0xf22e2e30.toInt() else 0xf2ffffff.toInt(), 36)
+            elevation = dp(3).toFloat(); setPadding(dp(26), 0, dp(20), 0)
+            addView(txt("Aggiungi a " + selected.dayOfMonth + " " +
+                selected.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 17f, false, muted),
+                LinearLayout.LayoutParams(0, -1, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
+            addView(txt("+", 30f, false, ink))
+            setOnClickListener { editor(null, selected) }
+        }
+        val w = (resources.displayMetrics.widthPixels * 0.72f).toInt()
+        root.addView(add, FrameLayout.LayoutParams(w, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            .apply { bottomMargin = dp(20) })
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(root); root.requestApplyInsets()
+    }
+
+    private fun header(): View {
+        val h = row().apply { setPadding(dp(10), dp(10), dp(14), dp(8)) }
+        h.addView(txt("☰", 24f).apply {
+            setPadding(dp(10), dp(6), dp(10), dp(6)); contentDescription = "Menu"
+            setOnClickListener { sideMenu() }
+        })
+        val title = when (viewMode) {
+            "year" -> cursorMonth.year.toString()
+            "agenda" -> "Programma"
+            else -> monthName(cursorMonth)
+        }
+        h.addView(txt(title, 27f, true), LinearLayout.LayoutParams(0, -2, 1f))
+        h.addView(txt("⌕", 26f).apply {
+            setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Cerca"
+            setOnClickListener { searchDialog() }
+        })
+        val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 15f, true).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT); cornerRadius = dp(8).toFloat(); setStroke(dp(2), ink)
+            }
+            contentDescription = "Oggi"
+            setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); render() }
+        }
+        h.addView(todayBox, LinearLayout.LayoutParams(dp(38), dp(38)))
+        return h
+    }
+
+    private fun searchDialog() {
+        val input = EditText(this).apply { hint = "Cerca eventi"; setText(searchQuery); setSingleLine(true) }
+        AlertDialog.Builder(this).setTitle("Cerca").setView(input)
+            .setPositiveButton("Cerca") { _, _ -> searchQuery = input.text.toString().trim(); viewMode = "agenda"; render() }
+            .setNeutralButton("Mostra tutti") { _, _ -> searchQuery = ""; render() }
+            .setNegativeButton("Annulla", null).show()
+    }
+
+    private fun monthView(body: LinearLayout) {
+        val names = listOf("LUN", "MAR", "MER", "GIO", "VEN", "SAB", "DOM")
+        val head = row()
+        names.forEachIndexed { i, n ->
+            head.addView(txt(n, 13f, true, if (i == 6) red else muted).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        body.addView(head)
+        val first = cursorMonth.atDay(1)
+        val offset = first.dayOfWeek.value - 1
+        val start = first.minusDays(offset.toLong())
+        val monthEvents = eventsBetween(start, start.plusDays(41))
+        for (week in 0 until 6) {
+            val r = row()
+            for (dow in 0 until 7) {
+                val d = start.plusDays((week * 7 + dow).toLong())
+                val inMonth = YearMonth.from(d) == cursorMonth
+                val cell = col().apply {
+                    background = shape(card, 10)
+                    if (d == selected) (background as GradientDrawable).setStroke(dp(1), muted)
+                    setPadding(dp(4), dp(5), dp(4), dp(4))
+                    setOnClickListener { selected = d; cursorMonth = YearMonth.from(d); render() }
+                    setOnLongClickListener { editor(null, d); true }
+                }
+                val num = txt(d.dayOfMonth.toString(), 16f, d == LocalDate.now(),
+                    when { !inMonth -> muted; dow == 6 -> red; else -> ink }).apply { gravity = Gravity.CENTER }
+                if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
+                    num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
+                cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                monthEvents.filter { dateOf(it.start) == d }.take(2).forEach { e ->
+                    cell.addView(txt(e.title, 9f, false, Color.WHITE).apply {
+                        setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
+                        background = shape(e.color, 4); setPadding(dp(3), 0, dp(3), 0)
+                    }, LinearLayout.LayoutParams(-1, dp(14)).apply { topMargin = dp(2) })
+                }
+                r.addView(cell, LinearLayout.LayoutParams(0, dp(74), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            body.addView(r)
+            if (start.plusDays((week * 7 + 6).toLong()).month != cursorMonth.month && week >= 4) break
+        }
+        // frecce mese
+        val nav = row().apply { gravity = Gravity.CENTER }
+        nav.addView(txt("‹", 28f).apply { setPadding(dp(20), dp(4), dp(20), dp(4))
+            setOnClickListener { cursorMonth = cursorMonth.minusMonths(1); render() } })
+        nav.addView(txt(monthName(cursorMonth) + " " + cursorMonth.year, 15f, false, muted))
+        nav.addView(txt("›", 28f).apply { setPadding(dp(20), dp(4), dp(20), dp(4))
+            setOnClickListener { cursorMonth = cursorMonth.plusMonths(1); render() } })
+        body.addView(nav)
+        body.addView(txt(selected.dayOfMonth.toString() + "  " +
+            selected.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).uppercase(itLocale), 26f, true)
+            .apply { setPadding(dp(4), dp(10), 0, dp(8)) })
+        val dayEvents = eventsOn(selected)
+        if (dayEvents.isEmpty()) body.addView(txt("Nessun evento\nBuona giornata!", 16f, false, muted)
+            .apply { gravity = Gravity.CENTER; setPadding(0, dp(26), 0, dp(26)) })
+        dayEvents.forEach { body.addView(eventRow(it)) }
+    }
+
+    private fun eventRow(e: CalEvent): View {
+        val r = row().apply {
+            setPadding(dp(6), dp(12), dp(6), dp(12))
+            setOnClickListener { editor(e, dateOf(e.start)) }
+        }
+        r.addView(txt(if (e.allDay) "Tutto il\ngiorno" else fmtTime(e.start), 15f, false, muted)
+            .apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(64), -2))
+        r.addView(View(this).apply { setBackgroundColor(e.color) },
+            LinearLayout.LayoutParams(dp(4), dp(42)).apply { setMargins(dp(8), 0, dp(12), 0) })
+        val texts = col()
+        texts.addView(txt((if (e.isReminder) "✓ " else "") + e.title, 18f))
+        val sub = buildString {
+            if (!e.allDay) append(fmtTime(e.start) + " - " + fmtTime(e.end))
+            if (e.location.isNotBlank()) { if (isNotEmpty()) append("  "); append(e.location) }
+        }
+        if (sub.isNotBlank()) texts.addView(txt(sub, 14f, false, muted).apply {
+            setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END })
+        r.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        val wrap = col(); wrap.addView(r); wrap.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
+        return wrap
+    }
+
+    private fun agendaView(body: LinearLayout) {
+        val from = LocalDate.now().minusDays(60); val to = LocalDate.now().plusDays(365)
+        val list = eventsBetween(from, to)
+        if (list.isEmpty()) {
+            body.addView(txt("Nessun evento\nBuona giornata!", 16f, false, muted)
+                .apply { gravity = Gravity.CENTER; setPadding(0, dp(40), 0, dp(40)) }); return
+        }
+        var lastDay: LocalDate? = null
+        list.forEach { e ->
+            val d = dateOf(e.start)
+            if (d != lastDay) {
+                lastDay = d
+                val label = row().apply { setPadding(dp(2), dp(20), 0, dp(8)) }
+                if (d == LocalDate.now()) label.addView(txt("Oggi", 14f, true, if (dark) Color.BLACK else Color.WHITE)
+                    .apply { background = shape(if (dark) Color.WHITE else ink, 7); setPadding(dp(8), dp(2), dp(8), dp(2)) })
+                label.addView(txt("  " + dayShort(d) + if (d.year != LocalDate.now().year) ", " + d.year else "", 17f, true))
+                body.addView(label)
+            }
+            body.addView(eventRow(e))
+        }
+    }
+
+    private fun hourLines(body: LinearLayout, days: List<LocalDate>) {
+        val eventsByDay = days.associateWith { eventsOn(it) }
+        val now = LocalTime.now()
+        for (hour in 0..23) {
+            val r = row().apply { minimumHeight = dp(56) }
+            r.addView(txt(hour.toString(), 13f, false, muted).apply { gravity = Gravity.TOP or Gravity.CENTER },
+                LinearLayout.LayoutParams(dp(34), -2))
+            days.forEach { d ->
+                val cell = FrameLayout(this)
+                cell.addView(divider(), FrameLayout.LayoutParams(-1, dp(1), Gravity.TOP))
+                if (d == LocalDate.now() && hour == now.hour) {
+                    val y = dp(56) * now.minute / 60
+                    cell.addView(View(this).apply { setBackgroundColor(red) },
+                        FrameLayout.LayoutParams(-1, dp(2), Gravity.TOP).apply { topMargin = y })
+                }
+                eventsByDay[d]!!.filter { !it.allDay && timeOf(it.start).hour == hour }.forEach { e ->
+                    val y = dp(56) * timeOf(e.start).minute / 60
+                    val h = maxOf(dp(24), (dp(56) * ((e.end - e.start) / 3600000.0)).toInt())
+                    cell.addView(txt(e.title, 12f, false, Color.WHITE).apply {
+                        background = shape(e.color, 6); setPadding(dp(6), dp(3), dp(6), dp(3))
+                        setOnClickListener { editor(e, d) }
+                    }, FrameLayout.LayoutParams(-1, h, Gravity.TOP).apply { topMargin = y; setMargins(dp(2), y, dp(2), 0) })
+                }
+                cell.setOnClickListener { selected = d; editor(null, d, hour) }
+                r.addView(cell, LinearLayout.LayoutParams(0, dp(56), 1f))
+            }
+            body.addView(r)
+        }
+    }
+
+    private fun weekView(body: LinearLayout) {
+        val monday = selected.minusDays((selected.dayOfWeek.value - 1).toLong())
+        val days = (0..6).map { monday.plusDays(it.toLong()) }
+        val names = listOf("LUN", "MAR", "MER", "GIO", "VEN", "SAB", "DOM")
+        val head = row(); head.addView(View(this), LinearLayout.LayoutParams(dp(34), dp(1)))
+        days.forEachIndexed { i, d ->
+            val c = col().apply {
+                background = shape(card, 8); setPadding(0, dp(6), 0, dp(8))
+                if (d == selected) (background as GradientDrawable).setStroke(dp(1), muted)
+                setOnClickListener { selected = d; cursorMonth = YearMonth.from(d); render() }
+            }
+            c.addView(txt(names[i], 12f, true, if (i == 6) red else muted).apply { gravity = Gravity.CENTER })
+            val num = txt(d.dayOfMonth.toString(), 17f, d == LocalDate.now(), if (i == 6) red else ink)
+                .apply { gravity = Gravity.CENTER }
+            if (d == LocalDate.now()) { num.background = shape(if (dark) Color.WHITE else ink, 8)
+                num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
+            c.addView(num, LinearLayout.LayoutParams(dp(32), dp(30)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            head.addView(c, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), dp(6)) })
+        }
+        body.addView(head)
+        hourLines(body, days)
+    }
+
+    private fun dayView(body: LinearLayout) {
+        val head = row().apply { setPadding(dp(4), dp(6), 0, dp(12)) }
+        head.addView(txt(selected.dayOfMonth.toString(), 24f, true, if (dark) Color.BLACK else Color.WHITE)
+            .apply { background = shape(if (dark) Color.WHITE else ink, 9); setPadding(dp(10), dp(2), dp(10), dp(2)) })
+        head.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.FULL, itLocale), 18f))
+        body.addView(head)
+        eventsOn(selected).filter { it.allDay }.forEach { body.addView(eventRow(it)) }
+        hourLines(body, listOf(selected))
+    }
+
+    private fun yearView(body: LinearLayout) {
+        val year = cursorMonth.year
+        val nav = row().apply { gravity = Gravity.CENTER }
+        nav.addView(txt("‹", 28f).apply { setPadding(dp(20), 0, dp(20), 0)
+            setOnClickListener { cursorMonth = cursorMonth.minusYears(1); render() } })
+        nav.addView(txt(year.toString(), 16f, false, muted))
+        nav.addView(txt("›", 28f).apply { setPadding(dp(20), 0, dp(20), 0)
+            setOnClickListener { cursorMonth = cursorMonth.plusYears(1); render() } })
+        body.addView(nav)
+        for (q in 0 until 4) {
+            val r = row().apply { gravity = Gravity.TOP }
+            for (m in 1..3) {
+                val ym = YearMonth.of(year, q * 3 + m)
+                val box = col().apply {
+                    setPadding(dp(4), dp(10), dp(4), dp(6))
+                    setOnClickListener { cursorMonth = ym; selected = ym.atDay(1); viewMode = "month"; render() }
+                }
+                val label = txt(ym.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 19f)
+                    .apply { gravity = Gravity.CENTER }
+                if (ym == YearMonth.now()) { label.background = shape(if (dark) Color.WHITE else ink, 7)
+                    label.setTextColor(if (dark) Color.BLACK else Color.WHITE); label.setPadding(dp(8), 0, dp(8), 0) }
+                box.addView(label, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                val dow = row()
+                listOf("L", "M", "M", "G", "V", "S", "D").forEachIndexed { i, s ->
+                    dow.addView(txt(s, 10f, false, if (i == 6) red else muted).apply { gravity = Gravity.CENTER },
+                        LinearLayout.LayoutParams(0, -2, 1f))
+                }
+                box.addView(dow)
+                val first = ym.atDay(1); val offset = first.dayOfWeek.value - 1
+                var day = 1 - offset
+                while (day <= ym.lengthOfMonth()) {
+                    val wr = row()
+                    for (i in 0 until 7) {
+                        val d = day++
+                        val t = txt(if (d in 1..ym.lengthOfMonth()) d.toString() else "", 11f, false,
+                            if (i == 6) red else ink).apply { gravity = Gravity.CENTER }
+                        if (d in 1..ym.lengthOfMonth()) {
+                            t.background = shape(card, 4)
+                            if (ym.atDay(d) == LocalDate.now()) {
+                                t.background = shape(if (dark) Color.WHITE else ink, 4)
+                                t.setTextColor(if (dark) Color.BLACK else Color.WHITE)
+                            }
+                        }
+                        wr.addView(t, LinearLayout.LayoutParams(0, dp(20), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                    }
+                    box.addView(wr)
+                }
+                r.addView(box, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            body.addView(r)
+        }
+    }
+
+    private fun sideMenu() {
+        val d = Dialog(this)
+        val p = col().apply {
+            background = shape(if (dark) 0xff211a14.toInt() else 0xffffffff.toInt(), 24)
+            setPadding(dp(16), dp(16), dp(16), dp(20))
+        }
+        val head = row().apply { gravity = Gravity.END }
+        head.addView(txt("⚙", 24f, false, muted).apply {
+            setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Impostazioni"
+            setOnClickListener { d.dismiss(); accountDialog() }
+        })
+        p.addView(head)
+        val views = listOf("year" to "Anno", "month" to "Mese", "week" to "Settimana", "day" to "Giorno", "agenda" to "Programma")
+        views.forEach { (mode, label) ->
+            val item = txt(label, 20f, mode == viewMode).apply {
+                setPadding(dp(16), dp(15), dp(12), dp(15))
+                if (mode == viewMode) background = shape(if (dark) 0xff3a332c.toInt() else 0xffececf1.toInt(), 14)
+                setOnClickListener { viewMode = mode; d.dismiss(); render() }
+            }
+            p.addView(item)
+        }
+        p.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(0, dp(14), 0, dp(14)) })
+        val ncUrl = prefs.getString("nc_url", null)
+        p.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 19f, true)
+            .apply { setPadding(dp(16), dp(6), 0, 0) })
+        p.addView(txt(ncUrl ?: "Tocca per collegare il tuo calendario", 14f, false, muted)
+            .apply { setPadding(dp(16), dp(2), 0, dp(8)); setOnClickListener { d.dismiss(); accountDialog() } })
+        val calNames = (calendars.map { it.name } + events.map { it.calendar }).distinct()
+        calNames.forEach { name ->
+            val visible = name !in hiddenCals
+            val item = row().apply { setPadding(dp(16), dp(12), dp(12), dp(12)) }
+            item.addView(txt(if (visible) "✓" else "○", 17f, true, Color.WHITE).apply {
+                gravity = Gravity.CENTER; background = shape(accent, 14)
+            }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            item.addView(txt("  $name", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+            item.setOnClickListener {
+                if (visible) hiddenCals.add(name) else hiddenCals.remove(name)
+                prefs.edit().putStringSet("hidden", hiddenCals).apply(); d.dismiss(); render()
+            }
+            p.addView(item)
+        }
+        if (ncUrl != null) p.addView(txt("Sincronizza ora", 17f, true, accent).apply {
+            setPadding(dp(16), dp(14), 0, dp(6)); setOnClickListener { d.dismiss(); syncNextcloud(true) }
+        })
+        val scroll = ScrollView(this); scroll.addView(p)
+        d.setContentView(scroll)
+        d.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setGravity(Gravity.LEFT or Gravity.TOP)
+            setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), -1)
+        }
+        d.show()
+    }
+
+    private fun accountDialog() {
+        val form = col().apply { setPadding(dp(20), dp(8), dp(20), 0) }
+        val urlIn = EditText(this).apply { hint = "https://cloud.esempio.it"; setText(prefs.getString("nc_url", "")); setSingleLine(true) }
+        val userIn = EditText(this).apply { hint = "Nome utente"; setText(prefs.getString("nc_user", "")); setSingleLine(true) }
+        val passIn = EditText(this).apply {
+            hint = "Password app Nextcloud"; setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(urlIn); form.addView(userIn); form.addView(passIn)
+        form.addView(txt("Usa una password app revocabile dalle impostazioni Nextcloud.", 13f, false, muted))
+        val b = AlertDialog.Builder(this).setTitle("Account Nextcloud").setView(form)
+            .setPositiveButton("Collega e sincronizza") { _, _ ->
+                var url = urlIn.text.toString().trim().trimEnd('/')
+                if (url.isNotBlank() && !url.startsWith("http")) url = "https://$url"
+                if (!url.startsWith("https://")) {
+                    Toast.makeText(this, "Serve un indirizzo HTTPS", Toast.LENGTH_LONG).show(); return@setPositiveButton
+                }
+                prefs.edit().putString("nc_url", url).putString("nc_user", userIn.text.toString().trim())
+                    .putString("nc_pass", passIn.text.toString()).apply()
+                syncNextcloud(true)
+            }
+            .setNegativeButton("Annulla", null)
+        if (prefs.getString("nc_url", null) != null) b.setNeutralButton("Scollega") { _, _ ->
+            prefs.edit().remove("nc_url").remove("nc_user").remove("nc_pass").apply()
+            events.removeAll { it.href.isNotEmpty() }; calendars.clear(); render()
+            Toast.makeText(this, "Account scollegato", Toast.LENGTH_SHORT).show()
+        }
+        b.show()
+    }
+
+    // ---------- editor ----------
+    private fun editor(existing: CalEvent?, date: LocalDate, hour: Int = 8) {
+        val e = existing?.copy() ?: CalEvent(
+            start = msOf(date, LocalTime.of(hour.coerceIn(0, 22), 0)),
+            end = msOf(date, LocalTime.of((hour + 1).coerceIn(1, 23), 0)))
+        val d = Dialog(this)
+        val scroll = ScrollView(this)
+        val body = col().apply { setPadding(dp(14), dp(18), dp(14), dp(110)) }
+        scroll.addView(body)
+        val root = FrameLayout(this).apply { setBackgroundColor(bg) }
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+
+        fun rebuild() {
+            body.removeAllViews()
+            // toggle Evento / Promemoria
+            val toggle = row().apply {
+                background = shape(if (dark) 0xff4a3f35.toInt() else 0xffe8e0d5.toInt(), 30)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+            }
+            listOf(false to "Evento", true to "Promemoria").forEach { (rem, label) ->
+                toggle.addView(txt(label, 17f, e.isReminder == rem,
+                    if (e.isReminder == rem) Color.WHITE else muted).apply {
+                    gravity = Gravity.CENTER; setPadding(0, dp(11), 0, dp(11))
+                    if (e.isReminder == rem) background = shape(accent, 27)
+                    setOnClickListener { e.isReminder = rem; rebuild() }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            body.addView(toggle, LinearLayout.LayoutParams(-1, -2).apply {
+                setMargins(dp(40), 0, dp(40), dp(16)) })
+
+            val cardBox = col().apply {
+                background = shape(if (dark) 0xff211a14.toInt() else 0xffffffff.toInt(), 26)
+                setPadding(dp(20), dp(10), dp(20), dp(10))
+            }
+            val titleIn = EditText(this).apply {
+                hint = "Titolo"; setText(e.title); textSize = 22f; background = null
+                setTextColor(ink); setHintTextColor(muted)
+            }
+            cardBox.addView(titleIn)
+            fun fieldRow(icon: String, label: String, color: Int = ink, click: () -> Unit) {
+                cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
+                val r = row().apply { setPadding(0, dp(16), 0, dp(16)); setOnClickListener { click() } }
+                r.addView(txt(icon, 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                r.addView(txt(label, 18f, false, color), LinearLayout.LayoutParams(0, -2, 1f))
+                cardBox.addView(r)
+            }
+            fun pickDateTime(isStart: Boolean) {
+                val cur = if (isStart) e.start else e.end
+                val cd = dateOf(cur); val ct = timeOf(cur)
+                DatePickerDialog(this, { _, y, m, day ->
+                    TimePickerDialog(this, { _, hh, mm ->
+                        val v = msOf(LocalDate.of(y, m + 1, day), LocalTime.of(hh, mm))
+                        if (isStart) { val dur = e.end - e.start; e.start = v; if (e.end <= v) e.end = v + dur }
+                        else e.end = maxOf(v, e.start + 60000)
+                        e.title = titleIn.text.toString(); rebuild()
+                    }, ct.hour, ct.minute, true).show()
+                }, cd.year, cd.monthValue - 1, cd.dayOfMonth).show()
+            }
+            if (!e.isReminder) {
+                cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
+                val r = row().apply { setPadding(0, dp(14), 0, dp(14)) }
+                r.addView(txt("◷", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                r.addView(txt("Tutto il giorno", 18f), LinearLayout.LayoutParams(0, -2, 1f))
+                r.addView(Switch(this).apply {
+                    isChecked = e.allDay
+                    setOnCheckedChangeListener { _, v -> e.allDay = v; e.title = titleIn.text.toString(); rebuild() }
+                })
+                cardBox.addView(r)
+            }
+            fieldRow("▦", dayShort(dateOf(e.start)) + if (e.allDay) "" else "   " + fmtTime(e.start)) { pickDateTime(true) }
+            if (!e.isReminder && !e.allDay)
+                fieldRow("→", dayShort(dateOf(e.end)) + "   " + fmtTime(e.end)) { pickDateTime(false) }
+            if (!e.isReminder) {
+                val locIn = EditText(this).apply {
+                    hint = "Posizione"; setText(e.location); background = null
+                    setTextColor(ink); setHintTextColor(muted); textSize = 18f
+                }
+                cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
+                val lr = row(); lr.addView(txt("◎", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                lr.addView(locIn, LinearLayout.LayoutParams(0, -2, 1f)); cardBox.addView(lr)
+                fieldRow("▦", e.calendar) {
+                    val names = (listOf("Calendario") + calendars.map { it.name }).distinct()
+                    AlertDialog.Builder(this).setTitle("Calendario")
+                        .setItems(names.toTypedArray()) { _, i ->
+                            e.calendar = names[i]
+                            e.calendarUrl = calendars.firstOrNull { it.name == names[i] }?.url ?: ""
+                            e.color = calendars.firstOrNull { it.name == names[i] }?.color ?: e.color
+                            e.title = titleIn.text.toString(); e.location = locIn.text.toString(); rebuild()
+                        }.show()
+                }
+                // salva posizione quando si ricostruisce
+                locIn.setOnFocusChangeListener { _, has -> if (!has) e.location = locIn.text.toString() }
+                body.tag = locIn
+            }
+            val reminderLabels = listOf(-1 to "Nessun preavviso", 0 to "All'ora dell'evento",
+                10 to "10 minuti prima", 30 to "30 minuti prima", 60 to "1 ora prima", 1440 to "1 giorno prima")
+            fieldRow("♪", reminderLabels.firstOrNull { it.first == e.reminderMin }?.second ?: "Preavviso",
+                if (e.reminderMin < 0) muted else ink) {
+                AlertDialog.Builder(this).setTitle("Preavviso")
+                    .setItems(reminderLabels.map { it.second }.toTypedArray()) { _, i ->
+                        e.reminderMin = reminderLabels[i].first; e.title = titleIn.text.toString(); rebuild()
+                    }.show()
+            }
+            val repeatLabels = listOf("none" to "Non ripetere", "daily" to "Ogni giorno",
+                "weekly" to "Ogni settimana", "monthly" to "Ogni mese", "yearly" to "Ogni anno")
+            fieldRow("↻", repeatLabels.firstOrNull { it.first == e.repeat }?.second ?: "Ripeti",
+                if (e.repeat == "none") muted else ink) {
+                AlertDialog.Builder(this).setTitle("Ripetizione")
+                    .setItems(repeatLabels.map { it.second }.toTypedArray()) { _, i ->
+                        e.repeat = repeatLabels[i].first; e.title = titleIn.text.toString(); rebuild()
+                    }.show()
+            }
+            if (!e.isReminder) {
+                val notesIn = EditText(this).apply {
+                    hint = "Note"; setText(e.notes); background = null
+                    setTextColor(ink); setHintTextColor(muted); textSize = 18f; minLines = 1
+                }
+                cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
+                val nr = row(); nr.addView(txt("☰", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                nr.addView(notesIn, LinearLayout.LayoutParams(0, -2, 1f)); cardBox.addView(nr)
+                notesIn.setOnFocusChangeListener { _, has -> if (!has) e.notes = notesIn.text.toString() }
+                root.tag = notesIn
+            }
+            body.addView(cardBox)
+            if (existing != null) body.addView(txt("Elimina", 17f, true, red).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(22), 0, dp(10))
+                setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Eliminare?")
+                        .setMessage(e.title)
+                        .setPositiveButton("Elimina") { _, _ -> deleteEvent(e); d.dismiss() }
+                        .setNegativeButton("Annulla", null).show()
+                }
+            })
+            // barra Annulla | Salva
+            root.removeAllViews(); root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+            val bar = row().apply {
+                background = shape(if (dark) 0xf22e2e30.toInt() else 0xf2ffffff.toInt(), 36)
+                elevation = dp(3).toFloat(); gravity = Gravity.CENTER
+            }
+            bar.addView(txt("Annulla", 18f, true).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16))
+                setOnClickListener { d.dismiss() }
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+            bar.addView(View(this).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(dp(1), dp(26)))
+            bar.addView(txt("Salva", 18f, true, accent).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(16), 0, dp(16))
+                setOnClickListener {
+                    e.title = titleIn.text.toString().trim()
+                    (body.tag as? EditText)?.let { e.location = it.text.toString() }
+                    (root.tag as? EditText)?.let { e.notes = it.text.toString() }
+                    if (e.title.isBlank()) {
+                        Toast.makeText(this@MainActivity, "Scrivi un titolo", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    if (e.allDay) {
+                        e.start = msOf(dateOf(e.start), LocalTime.MIDNIGHT)
+                        e.end = e.start + 86400000L
+                    }
+                    saveEvent(e, existing != null); d.dismiss()
+                }
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+            val w = (resources.displayMetrics.widthPixels * 0.66f).toInt()
+            root.addView(bar, FrameLayout.LayoutParams(w, dp(62), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = dp(20) })
+        }
+        rebuild()
+        d.setContentView(root)
+        d.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(-1, -1)
+        }
+        d.show()
+    }
+
+    private fun saveEvent(e: CalEvent, isEdit: Boolean) {
+        val idx = events.indexOfFirst { it.id == e.id }
+        if (idx >= 0) events[idx] = e else events.add(e)
+        saveLocal(); scheduleReminder(e); render()
+        if (e.calendarUrl.isNotBlank() || e.href.isNotBlank()) pushEvent(e)
+        else Toast.makeText(this, "Salvato", Toast.LENGTH_SHORT).show()
+    }
+    private fun deleteEvent(e: CalEvent) {
+        events.removeAll { it.id == e.id }; saveLocal(); render()
+        if (e.href.isNotBlank()) Thread {
+            runCatching { http("DELETE", absolute(e.href), null) }
+            runOnUiThread { Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show() }
+        }.start() else Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------- Nextcloud CalDAV ----------
+    private fun authHeader(): String {
+        val u = prefs.getString("nc_user", "")!!; val p = prefs.getString("nc_pass", "")!!
+        return "Basic " + android.util.Base64.encodeToString("$u:$p".toByteArray(), android.util.Base64.NO_WRAP)
+    }
+    private fun absolute(href: String): String {
+        if (href.startsWith("http")) return href
+        val base = prefs.getString("nc_url", "")!!
+        val origin = URL(base).let { it.protocol + "://" + it.host + if (it.port > 0) ":" + it.port else "" }
+        return origin + if (href.startsWith("/")) href else "/$href"
+    }
+    private fun http(method: String, url: String, body: String?, depth: String? = null): Pair<Int, String> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.setRequestProperty("Authorization", authHeader())
+        c.setRequestProperty("Content-Type", "application/xml; charset=utf-8")
+        if (depth != null) c.setRequestProperty("Depth", depth)
+        c.connectTimeout = 15000; c.readTimeout = 30000
+        if (body != null) {
+            c.doOutput = true
+            OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(body) }
+        }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val text = stream?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
+        return code to text
+    }
+
+    private fun syncNextcloud(announce: Boolean) {
+        val base = prefs.getString("nc_url", null) ?: return
+        val user = prefs.getString("nc_user", "")!!
+        if (announce) Toast.makeText(this, "Sincronizzazione…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val calHome = "$base/remote.php/dav/calendars/$user/"
+                val propfind = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:ic="http://apple.com/ns/ical/"><d:prop><d:displayname/><d:resourcetype/><ic:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>"""
+                val (code, xml) = http("PROPFIND", calHome, propfind, "1")
+                if (code !in 200..299) throw Exception("Nextcloud ha risposto $code")
+                val found = mutableListOf<CalInfo>()
+                val responses = Regex("<d:response>(.*?)</d:response>", RegexOption.DOT_MATCHES_ALL).findAll(xml)
+                val palette = listOf(0xff3b82f6.toInt(), 0xff22c55e.toInt(), 0xfff59e0b.toInt(),
+                    0xffec4899.toInt(), 0xff8b5cf6.toInt(), 0xff06b6d4.toInt())
+                for (r in responses) {
+                    val block = r.groupValues[1]
+                    if (!block.contains("calendar") || block.contains("schedule-inbox") || block.contains("schedule-outbox")) continue
+                    val href = Regex("<d:href>(.*?)</d:href>").find(block)?.groupValues?.get(1)?.trim() ?: continue
+                    if (href.trimEnd('/').endsWith(user)) continue
+                    val name = Regex("<d:displayname>(.*?)</d:displayname>").find(block)?.groupValues?.get(1)?.trim()
+                        ?.ifBlank { null } ?: href.trimEnd('/').substringAfterLast('/')
+                    val colorHex = Regex("calendar-color[^>]*>(#[0-9a-fA-F]{6})").find(block)?.groupValues?.get(1)
+                    val color = colorHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+                        ?: palette[found.size % palette.size]
+                    found.add(CalInfo(unescapeXml(name), absolute(href), color))
+                }
+                if (found.isEmpty()) throw Exception("Nessun calendario trovato su Nextcloud")
+                val from = LocalDate.now().minusMonths(2); val to = LocalDate.now().plusMonths(4)
+                val fmt = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                val startUtc = from.atStartOfDay(ZoneOffset.UTC).format(fmt)
+                val endUtc = to.atStartOfDay(ZoneOffset.UTC).format(fmt)
+                val report = """<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="$startUtc" end="$endUtc"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"""
+                val remote = mutableListOf<CalEvent>()
+                for (cal in found) {
+                    val (rc, rxml) = http("REPORT", cal.url, report, "1")
+                    if (rc !in 200..299) continue
+                    for (r in Regex("<d:response>(.*?)</d:response>", RegexOption.DOT_MATCHES_ALL).findAll(rxml)) {
+                        val block = r.groupValues[1]
+                        val href = Regex("<d:href>(.*?)</d:href>").find(block)?.groupValues?.get(1)?.trim() ?: continue
+                        val data = Regex("calendar-data[^>]*>(.*?)</c:calendar-data>", RegexOption.DOT_MATCHES_ALL)
+                            .find(block)?.groupValues?.get(1) ?: continue
+                        parseIcs(unescapeXml(data), cal, href)?.let { remote.add(it) }
+                    }
+                }
+                runOnUiThread {
+                    calendars = found
+                    events.removeAll { it.href.isNotEmpty() }
+                    events.addAll(remote)
+                    remote.forEach { scheduleReminder(it) }
+                    render()
+                    if (announce) Toast.makeText(this,
+                        "Sincronizzato: ${found.size} calendari, ${remote.size} eventi", Toast.LENGTH_LONG).show()
+                }
+            } catch (ex: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Sincronizzazione non riuscita: ${ex.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun unescapeXml(s: String) = s.replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+
+    private fun parseIcs(ics: String, cal: CalInfo, href: String): CalEvent? {
+        val lines = mutableListOf<String>()
+        ics.replace("\r\n", "\n").split("\n").forEach { line ->
+            if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty())
+                lines[lines.lastIndex] = lines.last() + line.drop(1) else lines.add(line)
+        }
+        fun field(name: String): String? = lines.firstOrNull {
+            it.uppercase().startsWith("$name:") || it.uppercase().startsWith("$name;")
+        }?.substringAfter(":")?.trim()
+        fun parseDate(v: String?): Pair<Long, Boolean>? {
+            if (v.isNullOrBlank()) return null
+            val clean = v.trim()
+            return try {
+                when {
+                    clean.matches(Regex("\\d{8}")) -> {
+                        val d = LocalDate.parse(clean, DateTimeFormatter.BASIC_ISO_DATE)
+                        msOf(d, LocalTime.MIDNIGHT) to true
+                    }
+                    clean.endsWith("Z") -> {
+                        val dt = LocalDateTime.parse(clean.dropLast(1),
+                            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
+                        dt.toInstant(ZoneOffset.UTC).toEpochMilli() to false
+                    }
+                    else -> {
+                        val dt = LocalDateTime.parse(clean.take(15),
+                            DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
+                        dt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() to false
+                    }
+                }
+            } catch (e: Exception) { null }
+        }
+        val start = parseDate(field("DTSTART")) ?: return null
+        val end = parseDate(field("DTEND"))?.first ?: (start.first + if (start.second) 86400000L else 3600000L)
+        val rrule = field("RRULE") ?: ""
+        val repeat = when {
+            rrule.contains("FREQ=DAILY") -> "daily"; rrule.contains("FREQ=WEEKLY") -> "weekly"
+            rrule.contains("FREQ=MONTHLY") -> "monthly"; rrule.contains("FREQ=YEARLY") -> "yearly"
+            else -> "none"
+        }
+        val alarm = lines.joinToString("\n").let {
+            Regex("TRIGGER[^:\\n]*:(-?P[^\\n]*)").find(it)?.groupValues?.get(1)
+        }
+        val reminder = when {
+            alarm == null -> -1
+            alarm.contains("PT0M") || alarm == "-PT0S" -> 0
+            else -> Regex("(\\d+)M").find(alarm)?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("(\\d+)H").find(alarm)?.groupValues?.get(1)?.toIntOrNull()?.times(60)
+                ?: Regex("(\\d+)D").find(alarm)?.groupValues?.get(1)?.toIntOrNull()?.times(1440) ?: 10
+        }
+        return CalEvent(
+            id = field("UID") ?: href,
+            title = (field("SUMMARY") ?: "(senza titolo)").replace("\\,", ",").replace("\\n", "\n"),
+            start = start.first, end = end, allDay = start.second,
+            location = (field("LOCATION") ?: "").replace("\\,", ","),
+            notes = (field("DESCRIPTION") ?: "").replace("\\n", "\n").replace("\\,", ","),
+            calendar = cal.name, calendarUrl = cal.url, reminderMin = reminder,
+            repeat = repeat, isReminder = false, href = href, color = cal.color)
+    }
+
+    private fun pushEvent(e: CalEvent) {
+        Thread {
+            try {
+                val uid = if (e.id.contains("@")) e.id else e.id + "@calendar-next"
+                val fmtUtc = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC") }
+                val fmtDay = SimpleDateFormat("yyyyMMdd", Locale.US)
+                fun esc(s: String) = s.replace("\\", "\\\\").replace(",", "\\,")
+                    .replace(";", "\\;").replace("\n", "\\n")
+                val ics = buildString {
+                    append("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//calendar-next//IT\r\nBEGIN:VEVENT\r\n")
+                    append("UID:$uid\r\n")
+                    append("DTSTAMP:${fmtUtc.format(Date())}\r\n")
+                    if (e.allDay) {
+                        append("DTSTART;VALUE=DATE:${fmtDay.format(Date(e.start))}\r\n")
+                        append("DTEND;VALUE=DATE:${fmtDay.format(Date(e.end))}\r\n")
+                    } else {
+                        append("DTSTART:${fmtUtc.format(Date(e.start))}\r\n")
+                        append("DTEND:${fmtUtc.format(Date(e.end))}\r\n")
+                    }
+                    append("SUMMARY:${esc(e.title)}\r\n")
+                    if (e.location.isNotBlank()) append("LOCATION:${esc(e.location)}\r\n")
+                    if (e.notes.isNotBlank()) append("DESCRIPTION:${esc(e.notes)}\r\n")
+                    if (e.repeat != "none") append("RRULE:FREQ=${e.repeat.uppercase()}\r\n")
+                    if (e.reminderMin >= 0) {
+                        append("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${esc(e.title)}\r\n")
+                        append("TRIGGER:-PT${e.reminderMin}M\r\nEND:VALARM\r\n")
+                    }
+                    append("END:VEVENT\r\nEND:VCALENDAR\r\n")
+                }
+                val target = if (e.href.isNotBlank()) absolute(e.href)
+                    else e.calendarUrl.trimEnd('/') + "/" + uid.substringBefore("@") + ".ics"
+                val c = URL(target).openConnection() as HttpURLConnection
+                c.requestMethod = "PUT"
+                c.setRequestProperty("Authorization", authHeader())
+                c.setRequestProperty("Content-Type", "text/calendar; charset=utf-8")
+                c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 30000
+                OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(ics) }
+                val code = c.responseCode
+                runOnUiThread {
+                    if (code in 200..299) {
+                        e.href = target; e.id = uid; saveLocal()
+                        Toast.makeText(this, "Salvato su Nextcloud", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(this, "Nextcloud ha risposto $code", Toast.LENGTH_LONG).show()
+                }
+            } catch (ex: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Salvataggio Nextcloud non riuscito: ${ex.message}",
+                        Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+}
