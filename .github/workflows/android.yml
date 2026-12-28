@@ -22,6 +22,10 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
           test -x "$SDKMANAGER"
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+      - name: Restore launcher icons
+        run: |
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          for f in icons_b64/*.b64; do base64 --decode "$f" > "app/src/main/res/mipmap-xxxhdpi/$(basename "$f" .b64).png"; done
       - name: Restore signing keystore
         run: |
           umask 077
@@ -32,5 +36,5 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: Calendar-1.0.0-next
+          name: Calendar-next
           path: app/build/outputs/apk/release/app-release.apk
