@@ -541,7 +541,7 @@ class MainActivity : Activity() {
             setImageResource(R.drawable.ic_menu_gear); setColorFilter(ink)
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Impostazioni"
             setOnClickListener { d.dismiss(); accountDialog() }
-        }, LinearLayout.LayoutParams(dp(46), dp(38)))
+        }, LinearLayout.LayoutParams(dp(42), dp(35)))
         p.addView(head)
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
         val views = listOf(Triple("year", "Anno", R.drawable.ic_menu_year), Triple("month", "Mese", R.drawable.ic_menu_month),
@@ -552,7 +552,7 @@ class MainActivity : Activity() {
                 if (mode == viewMode) background = shape(if (dark) 0xff3a332c.toInt() else 0xffececf1.toInt(), 14)
                 setOnClickListener { viewMode = mode; d.dismiss(); render() }
             }
-            item.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(14) })
+            item.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(25), dp(25)).apply { rightMargin = dp(14) })
             item.addView(txt(label, 20f, mode == viewMode))
             p.addView(item)
         }
