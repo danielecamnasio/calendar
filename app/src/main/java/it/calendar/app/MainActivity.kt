@@ -254,7 +254,7 @@ class MainActivity : Activity() {
         }
         val main = col()
         main.addView(header())
-        val fixedTop = col().apply { setPadding(dp(14), dp(14), dp(14), 0) }
+        val fixedTop = col().apply { setPadding(dp(14), dp(18), dp(14), 0); clipChildren = false; clipToPadding = false }
         main.addView(fixedTop)
         val scroll = ScrollView(this).apply { isFillViewport = true; if (viewMode == "year") setOnTouchListener { _, _ -> true } }
         val body = col().apply { setPadding(dp(14), dp(6), dp(14), if (viewMode == "year") dp(6) else dp(110)) }
@@ -478,7 +478,7 @@ class MainActivity : Activity() {
     private fun dayView(body: LinearLayout, fixedTop: LinearLayout) {
         val head = row().apply { setPadding(dp(4), dp(6), 0, dp(12)) }
         head.addView(txt(selected.dayOfMonth.toString(), 24f, true, if (dark) Color.BLACK else Color.WHITE)
-            .apply { background = shape(if (dark) Color.WHITE else ink, 9); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
+            .apply { background = shape(if (dark) Color.WHITE else ink, 9); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(52), dp(42)))
         head.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.FULL, itLocale), 18f))
         fixedTop.addView(head)
         eventsOn(selected).filter { it.allDay }.forEach { body.addView(eventRow(it)) }
@@ -492,7 +492,7 @@ class MainActivity : Activity() {
             for (m in 1..3) {
                 val ym = YearMonth.of(year, q * 3 + m)
                 val box = col().apply {
-                    setPadding(dp(4), dp(4), dp(4), dp(2))
+                    setPadding(dp(4), dp(2), dp(4), dp(1))
                     setOnClickListener { cursorMonth = ym; selected = ym.atDay(1); viewMode = "month"; render() }
                 }
                 val label = txt(ym.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 19f)
