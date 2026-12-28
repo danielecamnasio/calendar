@@ -252,9 +252,9 @@ class MainActivity : Activity() {
             background = shape(if (dark) 0xf22e2e30.toInt() else 0xf2ffffff.toInt(), 36)
             elevation = dp(3).toFloat(); setPadding(dp(26), 0, dp(20), 0)
             addView(txt("Aggiungi a " + selected.dayOfMonth + " " +
-                selected.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 17f, false, muted),
+                selected.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 17f, false, muted).apply { gravity = Gravity.CENTER_VERTICAL },
                 LinearLayout.LayoutParams(0, -1, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
-            addView(txt("+", 30f, false, ink))
+            addView(txt("+", 30f, false, ink).apply { gravity = Gravity.CENTER_VERTICAL })
             setOnClickListener { editor(null, selected) }
         }
         val w = (resources.displayMetrics.widthPixels * 0.72f).toInt()
