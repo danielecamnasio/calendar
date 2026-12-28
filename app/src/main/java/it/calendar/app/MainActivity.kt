@@ -623,7 +623,7 @@ class MainActivity : Activity() {
         syncRow.addView(txt("⟳", 22f), LinearLayout.LayoutParams(dp(40), -2))
         syncRow.addView(txt("Sincronizza adesso", 19f))
         p.addView(syncRow)
-        p.addView(txt("Aggiungi calendario", 17f, true, Color.WHITE).apply {
+        p.addView(txt("Aggiungi calendario  +", 17f, true, Color.WHITE).apply {
             gravity = Gravity.CENTER; background = shape(0xff5b4a68.toInt(), 28)
             setPadding(dp(20), dp(15), dp(20), dp(15))
             setOnClickListener { d.dismiss(); accountDialog() }
@@ -681,19 +681,19 @@ class MainActivity : Activity() {
         body.addView(txt("Usa una password app revocabile dalle impostazioni Nextcloud.", 13f, false, muted)
             .apply { setPadding(0, dp(10), 0, dp(16)) })
         val buttons = row()
-        buttons.addView(txt("Annulla", 17f, true, muted).apply {
-            gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14)); setOnClickListener { d.dismiss() }
+        buttons.addView(txt("Annulla", 15f, true, muted).apply {
+            gravity = Gravity.CENTER; setSingleLine(true); setPadding(dp(8), dp(14), dp(8), dp(14)); setOnClickListener { d.dismiss() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        if (prefs.getString("nc_url", null) != null) buttons.addView(txt("Scollega", 17f, true, red).apply {
-            gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14))
+        if (prefs.getString("nc_url", null) != null) buttons.addView(txt("Scollega", 15f, true, red).apply {
+            gravity = Gravity.CENTER; setSingleLine(true); setPadding(dp(8), dp(14), dp(8), dp(14))
             setOnClickListener {
                 prefs.edit().remove("nc_url").remove("nc_user").remove("nc_pass").apply()
                 events.removeAll { it.href.isNotEmpty() }; calendars.clear(); d.dismiss(); render()
                 Toast.makeText(this@MainActivity, "Account scollegato", Toast.LENGTH_SHORT).show()
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        buttons.addView(txt("Collega", 17f, true, Color.WHITE).apply {
-            gravity = Gravity.CENTER; background = shape(accent, 24); setPadding(dp(20), dp(14), dp(20), dp(14))
+        buttons.addView(txt("Collega", 15f, true, Color.WHITE).apply {
+            gravity = Gravity.CENTER; setSingleLine(true); background = shape(accent, 24); setPadding(dp(12), dp(14), dp(12), dp(14))
             setOnClickListener {
                 var url = urlIn.text.toString().trim().trimEnd('/')
                 if (url.isNotBlank() && !url.startsWith("http")) url = "https://$url"
