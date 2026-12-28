@@ -117,11 +117,8 @@ class MainActivity : Activity() {
         text = s; textSize = z; setTextColor(c); if (b) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private fun divider() = View(this).apply { setBackgroundColor(line) }
-    private fun dottedDivider() = View(this).apply {
-        background = GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(2), if (dark) 0xff6b6259.toInt() else 0xffc9c9d1.toInt(), dp(2).toFloat(), dp(5).toFloat())
-        }
+    private fun dottedDivider() = txt("•  ".repeat(40), 8f, false, if (dark) 0xff8a7f72.toInt() else 0xffc9c9d1.toInt()).apply {
+        setSingleLine(true); gravity = Gravity.CENTER
     }
 
     private var touchDownX = 0f; private var touchDownY = 0f
@@ -546,7 +543,7 @@ class MainActivity : Activity() {
             setOnClickListener { d.dismiss(); accountDialog() }
         }, LinearLayout.LayoutParams(dp(46), dp(38)))
         p.addView(head)
-        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
+        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
         val views = listOf(Triple("year", "Anno", R.drawable.ic_menu_year), Triple("month", "Mese", R.drawable.ic_menu_month),
             Triple("week", "Settimana", R.drawable.ic_menu_week), Triple("day", "Giorno", R.drawable.ic_menu_day), Triple("agenda", "Programma", R.drawable.ic_menu_agenda))
         views.forEach { (mode, label, icon) ->
@@ -559,7 +556,7 @@ class MainActivity : Activity() {
             item.addView(txt(label, 20f, mode == viewMode))
             p.addView(item)
         }
-        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, dp(2)).apply { setMargins(dp(6), dp(14), dp(6), dp(14)) })
+        p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(14), dp(6), dp(14)) })
         val ncUrl = prefs.getString("nc_url", null)
         p.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 19f, true)
             .apply { setPadding(dp(16), dp(6), 0, 0) })
