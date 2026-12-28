@@ -117,7 +117,7 @@ class MainActivity : Activity() {
         text = s; textSize = z; setTextColor(c); if (b) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
     private fun divider() = View(this).apply { setBackgroundColor(line) }
-    private fun dottedDivider() = txt("•  ".repeat(40), 8f, false, if (dark) 0xff8a7f72.toInt() else 0xffc9c9d1.toInt()).apply {
+    private fun dottedDivider() = txt("•   ".repeat(40), 6f, false, if (dark) 0xff8a7f72.toInt() else 0xffc9c9d1.toInt()).apply {
         setSingleLine(true); gravity = Gravity.CENTER
     }
 
