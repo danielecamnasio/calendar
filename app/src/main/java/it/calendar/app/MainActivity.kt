@@ -125,12 +125,16 @@ class MainActivity : Activity() {
     }
 
     private var touchDownX = 0f; private var touchDownY = 0f
+    private var monthExpanded = false
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (viewMode == "month") {
             when (ev.action) {
                 android.view.MotionEvent.ACTION_DOWN -> { touchDownX = ev.x; touchDownY = ev.y }
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.x - touchDownX; val dy = ev.y - touchDownY
+                    if (kotlin.math.abs(dy) > dp(70) && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 2) {
+                        monthExpanded = dy > 0; render(); return true
+                    }
                     if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2) {
                         if (touchDownX < dp(28) && dx > 0) { sideMenu(); return true }
                         if (ev.y < resources.displayMetrics.heightPixels / 2) {
@@ -326,7 +330,7 @@ class MainActivity : Activity() {
         body.addView(head)
         val grid = col().apply { clipChildren = false; clipToPadding = false }
         body.clipChildren = false; body.clipToPadding = false
-        val gridH = resources.displayMetrics.heightPixels / 2 - dp(110)
+        val gridH = if (monthExpanded) resources.displayMetrics.heightPixels - dp(230) else resources.displayMetrics.heightPixels / 2 - dp(110)
         body.addView(grid, LinearLayout.LayoutParams(-1, gridH))
         val first = cursorMonth.atDay(1)
         val offset = first.dayOfWeek.value - 1
@@ -350,7 +354,7 @@ class MainActivity : Activity() {
                 if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
                     num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
                 cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-                monthEvents.filter { dateOf(it.start) == d }.take(2).forEach { e ->
+                monthEvents.filter { dateOf(it.start) == d }.take(if (monthExpanded) 5 else 2).forEach { e ->
                     cell.addView(txt(e.title, 9f, false, Color.WHITE).apply {
                         setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
                         background = shape(e.color, 4); setPadding(dp(3), 0, dp(3), 0)
@@ -360,6 +364,7 @@ class MainActivity : Activity() {
             }
             grid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
         }
+        if (monthExpanded) return
         val selHead = row().apply { setPadding(dp(4), dp(12), 0, dp(8)) }
         selHead.addView(txt(selected.dayOfMonth.toString(), 24f, true))
         selHead.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).uppercase(itLocale), 15f, true))
