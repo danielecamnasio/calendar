@@ -117,6 +117,24 @@ class MainActivity : Activity() {
     }
     private fun divider() = View(this).apply { setBackgroundColor(line) }
 
+    private var touchDownX = 0f; private var touchDownY = 0f
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (viewMode == "month") {
+            when (ev.action) {
+                android.view.MotionEvent.ACTION_DOWN -> { touchDownX = ev.x; touchDownY = ev.y }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.x - touchDownX; val dy = ev.y - touchDownY
+                    if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2 &&
+                        ev.y < resources.displayMetrics.heightPixels / 2) {
+                        cursorMonth = if (dx < 0) cursorMonth.plusMonths(1) else cursorMonth.minusMonths(1)
+                        render(); return true
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         loadLocal()
@@ -290,11 +308,14 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0, -2, 1f))
         }
         body.addView(head)
+        val grid = col()
+        val gridH = resources.displayMetrics.heightPixels / 2 - dp(110)
+        body.addView(grid, LinearLayout.LayoutParams(-1, gridH))
         val first = cursorMonth.atDay(1)
         val offset = first.dayOfWeek.value - 1
         val start = first.minusDays(offset.toLong())
         val monthEvents = eventsBetween(start, start.plusDays(41))
-        for (week in 0 until 6) {
+        for (week in 0 until 5) {
             val r = row()
             for (dow in 0 until 7) {
                 val d = start.plusDays((week * 7 + dow).toLong())
@@ -317,10 +338,9 @@ class MainActivity : Activity() {
                         background = shape(e.color, 4); setPadding(dp(3), 0, dp(3), 0)
                     }, LinearLayout.LayoutParams(-1, dp(14)).apply { topMargin = dp(2) })
                 }
-                r.addView(cell, LinearLayout.LayoutParams(0, dp(74), 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                r.addView(cell, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
             }
-            body.addView(r)
-            if (start.plusDays((week * 7 + 6).toLong()).month != cursorMonth.month && week >= 4) break
+            grid.addView(r, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         // frecce mese
         val nav = row().apply { gravity = Gravity.CENTER }
