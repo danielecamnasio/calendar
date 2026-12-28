@@ -294,7 +294,7 @@ class MainActivity : Activity() {
             }
             contentDescription = "Oggi"
             setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); viewMode = "month"; render()
-                todayCell?.post { todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
+                todayCell?.post { (todayCell?.parent as? View)?.bringToFront(); todayCell?.bringToFront(); todayCell?.elevation = dp(8).toFloat(); todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
                     ?.withEndAction { todayCell?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(220)?.start() }?.start() } }
         }
         h.addView(todayBox, LinearLayout.LayoutParams(dp(28), dp(28)))
@@ -317,7 +317,8 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams(0, -2, 1f))
         }
         body.addView(head)
-        val grid = col()
+        val grid = col().apply { clipChildren = false; clipToPadding = false }
+        body.clipChildren = false; body.clipToPadding = false
         val gridH = resources.displayMetrics.heightPixels / 2 - dp(110)
         body.addView(grid, LinearLayout.LayoutParams(-1, gridH))
         val first = cursorMonth.atDay(1)
@@ -325,11 +326,11 @@ class MainActivity : Activity() {
         val start = first.minusDays(offset.toLong())
         val monthEvents = eventsBetween(start, start.plusDays(41))
         for (week in 0 until 5) {
-            val r = row()
+            val r = row().apply { clipChildren = false; clipToPadding = false }
             for (dow in 0 until 7) {
                 val d = start.plusDays((week * 7 + dow).toLong())
                 val inMonth = YearMonth.from(d) == cursorMonth
-                val cell = col().apply {
+                val cell = col().apply { clipChildren = false; clipToPadding = false
                     background = shape(if (inMonth) card else if (dark) 0xff0c0c0e.toInt() else 0xffececf0.toInt(), 10)
                     if (d == selected) (background as GradientDrawable).setStroke(dp(1), muted)
                     setPadding(dp(4), dp(5), dp(4), dp(4))
