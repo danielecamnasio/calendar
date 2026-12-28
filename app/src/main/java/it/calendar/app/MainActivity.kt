@@ -108,7 +108,7 @@ class MainActivity : Activity() {
     private val ink get() = if (dark) 0xffffffff.toInt() else 0xff111114.toInt()
     private val muted get() = if (dark) 0xffa7a7ad.toInt() else 0xff6e6e73.toInt()
     private val line get() = if (dark) 0xff2c2c2e.toInt() else 0xffe3e3e8.toInt()
-    private val accent = 0xff7d2dfe.toInt()
+    private val accent = 0xff0aa06e.toInt()
     private val red = 0xffe5484d.toInt()
     private val itLocale = Locale.ITALY
 
