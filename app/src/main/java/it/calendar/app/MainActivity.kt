@@ -127,7 +127,7 @@ class MainActivity : Activity() {
     private var touchDownX = 0f; private var touchDownY = 0f
     private var monthExpanded = false
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (viewMode == "month") {
+        if (viewMode == "month" || viewMode == "year") {
             when (ev.action) {
                 android.view.MotionEvent.ACTION_DOWN -> { touchDownX = ev.x; touchDownY = ev.y }
                 android.view.MotionEvent.ACTION_UP -> {
@@ -137,6 +137,7 @@ class MainActivity : Activity() {
                     }
                     if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2) {
                         if (touchDownX < dp(28) && dx > 0) { sideMenu(); return true }
+                        if (viewMode == "year") { cursorMonth = if (dx < 0) cursorMonth.plusYears(1) else cursorMonth.minusYears(1); render(); return true }
                         if (ev.y < resources.displayMetrics.heightPixels / 2) {
                             cursorMonth = if (dx < 0) cursorMonth.plusMonths(1) else cursorMonth.minusMonths(1)
                             val f = cursorMonth.atDay(1)
@@ -276,7 +277,7 @@ class MainActivity : Activity() {
             setOnClickListener { editor(null, selected) }
         }
         val w = (resources.displayMetrics.widthPixels * 0.72f).toInt()
-        root.addView(add, FrameLayout.LayoutParams(w, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        if (viewMode != "year") root.addView(add, FrameLayout.LayoutParams(w, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = dp(20) })
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(root); root.requestApplyInsets()
@@ -484,19 +485,12 @@ class MainActivity : Activity() {
 
     private fun yearView(body: LinearLayout) {
         val year = cursorMonth.year
-        val nav = row().apply { gravity = Gravity.CENTER }
-        nav.addView(txt("‹", 28f).apply { setPadding(dp(20), 0, dp(20), 0)
-            setOnClickListener { cursorMonth = cursorMonth.minusYears(1); render() } })
-        nav.addView(txt(year.toString(), 16f, false, muted))
-        nav.addView(txt("›", 28f).apply { setPadding(dp(20), 0, dp(20), 0)
-            setOnClickListener { cursorMonth = cursorMonth.plusYears(1); render() } })
-        body.addView(nav)
         for (q in 0 until 4) {
             val r = row().apply { gravity = Gravity.TOP }
             for (m in 1..3) {
                 val ym = YearMonth.of(year, q * 3 + m)
                 val box = col().apply {
-                    setPadding(dp(4), dp(10), dp(4), dp(6))
+                    setPadding(dp(4), dp(4), dp(4), dp(2))
                     setOnClickListener { cursorMonth = ym; selected = ym.atDay(1); viewMode = "month"; render() }
                 }
                 val label = txt(ym.month.getDisplayName(TextStyle.SHORT, itLocale).replace(".", ""), 19f)
@@ -525,7 +519,7 @@ class MainActivity : Activity() {
                                 t.setTextColor(if (dark) Color.BLACK else Color.WHITE)
                             }
                         }
-                        wr.addView(t, LinearLayout.LayoutParams(0, dp(20), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                        wr.addView(t, LinearLayout.LayoutParams(0, dp(17), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
                     }
                     box.addView(wr)
                 }
