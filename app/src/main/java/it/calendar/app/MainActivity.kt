@@ -16,7 +16,10 @@ import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.time.*
@@ -829,21 +832,18 @@ class MainActivity : Activity() {
         val origin = URL(base).let { it.protocol + "://" + it.host + if (it.port > 0) ":" + it.port else "" }
         return origin + if (href.startsWith("/")) href else "/$href"
     }
+    private val httpClient by lazy { OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build() }
     private fun http(method: String, url: String, body: String?, depth: String? = null): Pair<Int, String> {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.requestMethod = method
-        c.setRequestProperty("Authorization", authHeader())
-        c.setRequestProperty("Content-Type", "application/xml; charset=utf-8")
-        if (depth != null) c.setRequestProperty("Depth", depth)
-        c.connectTimeout = 15000; c.readTimeout = 30000
-        if (body != null) {
-            c.doOutput = true
-            OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(body) }
+        val rb = Request.Builder().url(url)
+            .header("Authorization", authHeader())
+            .header("Content-Type", "application/xml; charset=utf-8")
+        if (depth != null) rb.header("Depth", depth)
+        rb.method(method, body?.toRequestBody("application/xml; charset=utf-8".toMediaType()))
+        httpClient.newCall(rb.build()).execute().use { r ->
+            return r.code to (r.body?.string() ?: "")
         }
-        val code = c.responseCode
-        val stream = if (code in 200..299) c.inputStream else c.errorStream
-        val text = stream?.bufferedReader(Charsets.UTF_8)?.readText() ?: ""
-        return code to text
     }
 
     private fun syncNextcloud(announce: Boolean) {
@@ -1001,13 +1001,10 @@ class MainActivity : Activity() {
                 }
                 val target = if (e.href.isNotBlank()) absolute(e.href)
                     else e.calendarUrl.trimEnd('/') + "/" + uid.substringBefore("@") + ".ics"
-                val c = URL(target).openConnection() as HttpURLConnection
-                c.requestMethod = "PUT"
-                c.setRequestProperty("Authorization", authHeader())
-                c.setRequestProperty("Content-Type", "text/calendar; charset=utf-8")
-                c.doOutput = true; c.connectTimeout = 15000; c.readTimeout = 30000
-                OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(ics) }
-                val code = c.responseCode
+                val req = Request.Builder().url(target)
+                    .header("Authorization", authHeader())
+                    .put(ics.toRequestBody("text/calendar; charset=utf-8".toMediaType())).build()
+                val code = httpClient.newCall(req).execute().use { it.code }
                 runOnUiThread {
                     if (code in 200..299) {
                         e.href = target; e.id = uid; saveLocal()
