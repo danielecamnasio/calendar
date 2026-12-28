@@ -564,9 +564,9 @@ class MainActivity : Activity() {
         val ncUser = prefs.getString("nc_user", "")!!
         val calBox = col()
         val accountRow = row().apply { setPadding(dp(16), dp(10), dp(12), dp(10)) }
-        accountRow.addView(txt("☁", 22f, true, Color.WHITE).apply {
+        accountRow.addView(txt("☁", 18f, true, Color.WHITE).apply {
             gravity = Gravity.CENTER; background = shape(accent, 14)
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(14) })
+        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
         val accountTexts = col()
         accountTexts.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 20f, true))
         accountTexts.addView(txt(if (ncUrl == null) "Tocca per collegare" else ncUser, 14f, false, muted))
@@ -582,22 +582,22 @@ class MainActivity : Activity() {
             }
         }
         p.addView(accountRow)
-        val calNames = (calendars.map { it.name } + events.map { it.calendar }).distinct()
+        val calNames = (calendars.map { it.name } + events.map { it.calendar }).distinct().filter { !it.contains("trash", true) }.sortedBy { when(it){"Appuntamenti"->0;"Compleanni"->1;else->2} }
         calNames.forEach { name ->
             val visible = name !in hiddenCals
             val color = calendars.firstOrNull { it.name == name }?.color ?: accent
             val item = row().apply { setPadding(dp(20), dp(12), dp(12), dp(12)) }
-            item.addView(txt(if (visible) "✓" else "", 16f, true, Color.WHITE).apply {
+            item.addView(txt(if (visible) "✓" else "", 13f, true, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     if (visible) setColor(color) else { setColor(Color.TRANSPARENT); setStroke(dp(2), muted) }
                 }
-            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(14) })
+            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(14) })
             item.addView(txt(name, 18f), LinearLayout.LayoutParams(0, -2, 1f))
             item.setOnClickListener {
                 if (visible) hiddenCals.add(name) else hiddenCals.remove(name)
-                prefs.edit().putStringSet("hidden", hiddenCals).apply(); d.dismiss(); render()
+                prefs.edit().putStringSet("hidden", hiddenCals).apply(); render()
             }
             calBox.addView(item)
         }
@@ -605,7 +605,7 @@ class MainActivity : Activity() {
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(14), dp(6), dp(10)) })
         val trashRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
             setOnClickListener { d.dismiss(); Toast.makeText(this@MainActivity, "Cestino: in arrivo", Toast.LENGTH_SHORT).show() } }
-        trashRow.addView(txt("🗑", 20f), LinearLayout.LayoutParams(dp(40), -2))
+        trashRow.addView(ImageView(this).apply { setImageResource(R.drawable.ic_menu_trash); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(14) })
         trashRow.addView(txt("Cestino", 19f))
         p.addView(trashRow)
         val syncRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
@@ -906,7 +906,14 @@ class MainActivity : Activity() {
                     val colorHex = Regex("calendar-color[^>]*>(#[0-9a-fA-F]{6})").find(block)?.groupValues?.get(1)
                     val color = colorHex?.let { runCatching { Color.parseColor(it) }.getOrNull() }
                         ?: palette[found.size % palette.size]
-                    found.add(CalInfo(unescapeXml(name), absolute(href), color))
+                    val rawName = unescapeXml(name)
+                    if (rawName.contains("trash", true) || href.contains("trashbin", true)) continue
+                    val displayName = when {
+                        rawName.equals("Personale", true) || rawName.equals("Personal", true) -> "Appuntamenti"
+                        rawName.contains("nascita", true) || rawName.contains("birthday", true) || rawName.contains("birthdays", true) -> "Compleanni"
+                        else -> rawName
+                    }
+                    found.add(CalInfo(displayName, absolute(href), color))
                 }
                 if (found.isEmpty()) throw Exception("Nessun calendario trovato su Nextcloud")
                 val from = LocalDate.now().minusMonths(2); val to = LocalDate.now().plusMonths(4)
