@@ -294,7 +294,7 @@ class MainActivity : Activity() {
             }
             contentDescription = "Oggi"
             setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); viewMode = "month"; render()
-                todayCell?.post { (todayCell?.parent as? View)?.bringToFront(); todayCell?.bringToFront(); todayCell?.elevation = dp(8).toFloat(); todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
+                todayCell?.post { todayCell?.elevation = dp(8).toFloat(); todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
                     ?.withEndAction { todayCell?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(220)?.start() }?.start() } }
         }
         h.addView(todayBox, LinearLayout.LayoutParams(dp(28), dp(28)))
