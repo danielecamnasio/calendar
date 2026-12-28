@@ -623,7 +623,7 @@ class MainActivity : Activity() {
         syncRow.addView(txt("⟳", 22f), LinearLayout.LayoutParams(dp(40), -2))
         syncRow.addView(txt("Sincronizza adesso", 19f))
         p.addView(syncRow)
-        p.addView(txt("Gestisci calendari", 17f, true, Color.WHITE).apply {
+        p.addView(txt("Aggiungi calendario", 17f, true, Color.WHITE).apply {
             gravity = Gravity.CENTER; background = shape(0xff5b4a68.toInt(), 28)
             setPadding(dp(20), dp(15), dp(20), dp(15))
             setOnClickListener { d.dismiss(); accountDialog() }
@@ -650,33 +650,68 @@ class MainActivity : Activity() {
     }
 
     private fun accountDialog() {
-        val form = col().apply { setPadding(dp(20), dp(8), dp(20), 0) }
-        val urlIn = EditText(this).apply { hint = "https://cloud.esempio.it"; setText(prefs.getString("nc_url", "")); setSingleLine(true) }
-        val userIn = EditText(this).apply { hint = "Nome utente"; setText(prefs.getString("nc_user", "")); setSingleLine(true) }
-        val passIn = EditText(this).apply {
-            hint = "Password app Nextcloud"; setSingleLine(true)
+        val d = Dialog(this)
+        val body = col().apply {
+            background = shape(card, 28); setPadding(dp(22), dp(22), dp(22), dp(18))
+        }
+        body.addView(txt("Aggiungi calendario", 22f, true))
+        body.addView(txt("Collega il tuo Nextcloud", 14f, false, muted).apply { setPadding(0, dp(4), 0, dp(14)) })
+        fun field(hint: String, value: String = "") = EditText(this).apply {
+            this.hint = hint; setText(value); setSingleLine(true); textSize = 16f
+            setTextColor(ink); setHintTextColor(muted); background = shape(if (dark) 0xff2a2a2e.toInt() else 0xffececf1.toInt(), 16)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        val urlIn = field("https://cloud.esempio.it", prefs.getString("nc_url", "")!!)
+        val userIn = field("Nome utente", prefs.getString("nc_user", "")!!)
+        val passIn = field("Password app Nextcloud").apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        form.addView(urlIn); form.addView(userIn); form.addView(passIn)
-        form.addView(txt("Usa una password app revocabile dalle impostazioni Nextcloud.", 13f, false, muted))
-        val b = AlertDialog.Builder(this).setTitle("Account Nextcloud").setView(form)
-            .setPositiveButton("Collega e sincronizza") { _, _ ->
+        val eye = txt("👁", 20f).apply {
+            gravity = Gravity.CENTER; setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener {
+                val hidden = passIn.inputType and android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD != 0
+                passIn.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    if (hidden) android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                passIn.setSelection(passIn.text.length)
+            }
+        }
+        val passRow = row(); passRow.addView(passIn, LinearLayout.LayoutParams(0, -2, 1f)); passRow.addView(eye)
+        listOf(urlIn, userIn).forEach { body.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }) }
+        body.addView(passRow)
+        body.addView(txt("Usa una password app revocabile dalle impostazioni Nextcloud.", 13f, false, muted)
+            .apply { setPadding(0, dp(10), 0, dp(16)) })
+        val buttons = row()
+        buttons.addView(txt("Annulla", 17f, true, muted).apply {
+            gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14)); setOnClickListener { d.dismiss() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (prefs.getString("nc_url", null) != null) buttons.addView(txt("Scollega", 17f, true, red).apply {
+            gravity = Gravity.CENTER; setPadding(dp(16), dp(14), dp(16), dp(14))
+            setOnClickListener {
+                prefs.edit().remove("nc_url").remove("nc_user").remove("nc_pass").apply()
+                events.removeAll { it.href.isNotEmpty() }; calendars.clear(); d.dismiss(); render()
+                Toast.makeText(this@MainActivity, "Account scollegato", Toast.LENGTH_SHORT).show()
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        buttons.addView(txt("Collega", 17f, true, Color.WHITE).apply {
+            gravity = Gravity.CENTER; background = shape(accent, 24); setPadding(dp(20), dp(14), dp(20), dp(14))
+            setOnClickListener {
                 var url = urlIn.text.toString().trim().trimEnd('/')
                 if (url.isNotBlank() && !url.startsWith("http")) url = "https://$url"
                 if (!url.startsWith("https://")) {
-                    Toast.makeText(this, "Serve un indirizzo HTTPS", Toast.LENGTH_LONG).show(); return@setPositiveButton
+                    Toast.makeText(this@MainActivity, "Serve un indirizzo HTTPS", Toast.LENGTH_LONG).show(); return@setOnClickListener
                 }
                 prefs.edit().putString("nc_url", url).putString("nc_user", userIn.text.toString().trim())
                     .putString("nc_pass", passIn.text.toString().trim().replace(" ", "")).apply()
-                syncNextcloud(true)
+                d.dismiss(); syncNextcloud(true)
             }
-            .setNegativeButton("Annulla", null)
-        if (prefs.getString("nc_url", null) != null) b.setNeutralButton("Scollega") { _, _ ->
-            prefs.edit().remove("nc_url").remove("nc_user").remove("nc_pass").apply()
-            events.removeAll { it.href.isNotEmpty() }; calendars.clear(); render()
-            Toast.makeText(this, "Account scollegato", Toast.LENGTH_SHORT).show()
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        body.addView(buttons)
+        d.setContentView(body)
+        d.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
         }
-        b.show()
+        d.show()
     }
 
     // ---------- editor ----------
