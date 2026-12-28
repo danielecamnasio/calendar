@@ -533,7 +533,10 @@ class MainActivity : Activity() {
     private fun sideMenu() {
         val d = Dialog(this)
         val p = col().apply {
-            background = shape(if (dark) 0xe6211a14.toInt() else 0xe6ffffff.toInt(), 0)
+            background = GradientDrawable().apply {
+                setColor(if (dark) 0xe6211a14.toInt() else 0xe6ffffff.toInt())
+                cornerRadii = floatArrayOf(0f,0f, dp(28).toFloat(),dp(28).toFloat(), dp(28).toFloat(),dp(28).toFloat(), 0f,0f)
+            }
             setPadding(dp(16), dp(16), dp(16), dp(20))
         }
         val head = row().apply { gravity = Gravity.END }
@@ -586,12 +589,13 @@ class MainActivity : Activity() {
                 android.view.MotionEvent.ACTION_UP -> if (menuDownX - ev.x > dp(60)) d.dismiss()
             }; false
         }
-        val scroll = ScrollView(this); scroll.addView(p)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        scroll.addView(p, LinearLayout.LayoutParams(-1, -1))
         p.translationX = -(resources.displayMetrics.widthPixels * 0.86f)
         p.post { p.animate().translationX(0f).setDuration(240).start() }
-        d.setContentView(scroll)
+        d.setContentView(scroll, LinearLayout.LayoutParams(-1, -1))
         d.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
+            setBackgroundDrawableResource(android.R.color.transparent); setWindowAnimations(0)
             setGravity(Gravity.LEFT or Gravity.TOP)
             setLayout((resources.displayMetrics.widthPixels * 0.86f).toInt(), android.view.WindowManager.LayoutParams.MATCH_PARENT)
         }
@@ -796,7 +800,7 @@ class MainActivity : Activity() {
         rebuild()
         d.setContentView(root)
         d.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
+            setBackgroundDrawableResource(android.R.color.transparent); setWindowAnimations(0)
             setLayout(-1, -1)
         }
         d.show()
