@@ -620,7 +620,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Serve un indirizzo HTTPS", Toast.LENGTH_LONG).show(); return@setPositiveButton
                 }
                 prefs.edit().putString("nc_url", url).putString("nc_user", userIn.text.toString().trim())
-                    .putString("nc_pass", passIn.text.toString()).apply()
+                    .putString("nc_pass", passIn.text.toString().trim().replace(" ", "")).apply()
                 syncNextcloud(true)
             }
             .setNegativeButton("Annulla", null)
