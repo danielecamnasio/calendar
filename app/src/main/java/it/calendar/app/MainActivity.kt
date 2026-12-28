@@ -97,6 +97,7 @@ class MainActivity : Activity() {
     private var calendars = mutableListOf<CalInfo>()
     private var hiddenCals = mutableSetOf<String>()
     private var searchQuery = ""
+    private var todayCell: View? = null
 
     private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     private val bg get() = if (dark) 0xff000000.toInt() else 0xfff7f7f9.toInt()
@@ -124,9 +125,15 @@ class MainActivity : Activity() {
                 android.view.MotionEvent.ACTION_DOWN -> { touchDownX = ev.x; touchDownY = ev.y }
                 android.view.MotionEvent.ACTION_UP -> {
                     val dx = ev.x - touchDownX; val dy = ev.y - touchDownY
-                    if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2 &&
-                        ev.y < resources.displayMetrics.heightPixels / 2) {
-                        cursorMonth = if (dx < 0) cursorMonth.plusMonths(1) else cursorMonth.minusMonths(1)
+                    if (kotlin.math.abs(dx) > dp(70) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 2) {
+                        if (ev.y < resources.displayMetrics.heightPixels / 2) {
+                            cursorMonth = if (dx < 0) cursorMonth.plusMonths(1) else cursorMonth.minusMonths(1)
+                            val f = cursorMonth.atDay(1)
+                            selected = f.minusDays((f.dayOfWeek.value - 1).toLong())
+                        } else {
+                            selected = if (dx < 0) selected.plusDays(1) else selected.minusDays(1)
+                            cursorMonth = YearMonth.from(selected)
+                        }
                         render(); return true
                     }
                 }
@@ -280,15 +287,17 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Cerca"
             setOnClickListener { searchDialog() }
         })
-        val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 13f, true).apply {
+        val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 12f, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT); cornerRadius = dp(8).toFloat(); setStroke(dp(2), ink)
             }
             contentDescription = "Oggi"
-            setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); render() }
+            setOnClickListener { selected = LocalDate.now(); cursorMonth = YearMonth.now(); viewMode = "month"; render()
+                todayCell?.post { todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
+                    ?.withEndAction { todayCell?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(220)?.start() }?.start() } }
         }
-        h.addView(todayBox, LinearLayout.LayoutParams(dp(32), dp(32)))
+        h.addView(todayBox, LinearLayout.LayoutParams(dp(28), dp(28)))
         return h
     }
 
@@ -329,6 +338,7 @@ class MainActivity : Activity() {
                 }
                 val num = txt(d.dayOfMonth.toString(), 16f, d == LocalDate.now(),
                     when { dow == 6 -> if (inMonth) red else 0xff8a3438.toInt(); !inMonth -> if (dark) 0xff55555c.toInt() else 0xffb9b9c0.toInt(); else -> ink }).apply { gravity = Gravity.CENTER }
+                if (d == LocalDate.now()) todayCell = num
                 if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
                     num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
                 cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
