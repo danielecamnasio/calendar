@@ -254,12 +254,14 @@ class MainActivity : Activity() {
         }
         val main = col()
         main.addView(header())
+        val fixedTop = col().apply { setPadding(dp(14), dp(8), dp(14), 0) }
+        main.addView(fixedTop)
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val body = col().apply { setPadding(dp(14), dp(6), dp(14), dp(110)) }
         when (viewMode) {
             "year" -> yearView(body)
-            "week" -> weekView(body)
-            "day" -> dayView(body)
+            "week" -> weekView(body, fixedTop)
+            "day" -> dayView(body, fixedTop)
             "agenda" -> agendaView(body)
             else -> monthView(body)
         }
@@ -450,7 +452,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun weekView(body: LinearLayout) {
+    private fun weekView(body: LinearLayout, fixedTop: LinearLayout) {
         val monday = selected.minusDays((selected.dayOfWeek.value - 1).toLong())
         val days = (0..6).map { monday.plusDays(it.toLong()) }
         val names = listOf("LUN", "MAR", "MER", "GIO", "VEN", "SAB", "DOM")
@@ -469,16 +471,16 @@ class MainActivity : Activity() {
             c.addView(num, LinearLayout.LayoutParams(dp(32), dp(30)).apply { gravity = Gravity.CENTER_HORIZONTAL })
             head.addView(c, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), dp(6)) })
         }
-        body.addView(head)
+        fixedTop.addView(head)
         hourLines(body, days)
     }
 
-    private fun dayView(body: LinearLayout) {
+    private fun dayView(body: LinearLayout, fixedTop: LinearLayout) {
         val head = row().apply { setPadding(dp(4), dp(6), 0, dp(12)) }
         head.addView(txt(selected.dayOfMonth.toString(), 24f, true, if (dark) Color.BLACK else Color.WHITE)
             .apply { background = shape(if (dark) Color.WHITE else ink, 9); setPadding(dp(10), dp(2), dp(10), dp(2)) })
         head.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.FULL, itLocale), 18f))
-        body.addView(head)
+        fixedTop.addView(head)
         eventsOn(selected).filter { it.allDay }.forEach { body.addView(eventRow(it)) }
         hourLines(body, listOf(selected))
     }
