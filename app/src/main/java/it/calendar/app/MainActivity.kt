@@ -592,17 +592,22 @@ class MainActivity : Activity() {
             val visible = name !in hiddenCals
             val color = calendars.firstOrNull { it.name == name }?.color ?: accent
             val item = row().apply { setPadding(dp(20), dp(12), dp(12), dp(12)) }
-            item.addView(txt(if (visible) "✓" else "", 13f, true, Color.WHITE).apply {
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
+            val mark = txt("", 13f, true, Color.WHITE).apply { gravity = Gravity.CENTER }
+            fun paintMark() {
+                val on = name !in hiddenCals
+                mark.text = if (on) "✓" else ""
+                mark.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    if (visible) setColor(color) else { setColor(Color.TRANSPARENT); setStroke(dp(2), muted) }
+                    if (on) setColor(color) else { setColor(Color.TRANSPARENT); setStroke(dp(2), muted) }
                 }
-            }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(14) })
+            }
+            paintMark()
+            item.addView(mark, LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(14) })
             item.addView(txt(name, 18f), LinearLayout.LayoutParams(0, -2, 1f))
             item.setOnClickListener {
-                if (visible) hiddenCals.add(name) else hiddenCals.remove(name)
-                prefs.edit().putStringSet("hidden", hiddenCals).apply(); render()
+                if (name in hiddenCals) hiddenCals.remove(name) else hiddenCals.add(name)
+                prefs.edit().putStringSet("hidden", hiddenCals).apply()
+                paintMark()
             }
             calBox.addView(item)
         }
@@ -632,6 +637,7 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { isFillViewport = true }
         scroll.addView(p, LinearLayout.LayoutParams(-1, -1))
+        d.setOnDismissListener { render() }
         p.translationX = -(resources.displayMetrics.widthPixels * 0.86f)
         p.post { p.animate().translationX(0f).setDuration(240).start() }
         d.setContentView(scroll, LinearLayout.LayoutParams(-1, -1))
