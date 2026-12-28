@@ -852,7 +852,7 @@ class MainActivity : Activity() {
         if (announce) Toast.makeText(this, "Sincronizzazione…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
-                val calHome = "$base/remote.php/dav/calendars/$user/"
+                val calHome = "$base/remote.php/dav/calendars/" + java.net.URLEncoder.encode(user, "UTF-8").replace("+", "%20") + "/"
                 val propfind = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:ic="http://apple.com/ns/ical/"><d:prop><d:displayname/><d:resourcetype/><ic:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>"""
                 val (code, xml) = http("PROPFIND", calHome, propfind, "1")
                 if (code !in 200..299) throw Exception("Nextcloud ha risposto $code")
