@@ -55,7 +55,39 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 }
 
+
+class DayChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        MainActivity.updateLauncherIcon(ctx)
+        MainActivity.scheduleDayChange(ctx)
+    }
+}
+
 class MainActivity : Activity() {
+
+    companion object {
+        fun updateLauncherIcon(ctx: Context) {
+            val today = LocalDate.now()
+            val dow = today.dayOfWeek.value - 1
+            val pm = ctx.packageManager
+            for (d in 0..6) for (dom in 1..31) {
+                val comp = ComponentName(ctx, "it.calendar.app.Day${dom}_$d")
+                val state = if (dom == today.dayOfMonth && d == dow)
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                runCatching { pm.setComponentEnabledSetting(comp, state, PackageManager.DONT_KILL_APP) }
+            }
+        }
+        fun scheduleDayChange(ctx: Context) {
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
+                .toInstant().toEpochMilli() + 5000
+            val pi = PendingIntent.getBroadcast(ctx, 9911,
+                Intent(ctx, DayChangeReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, midnight, pi) }
+        }
+    }
     private val prefs by lazy { getSharedPreferences("calendar", MODE_PRIVATE) }
     private var viewMode = "month" // year month week day agenda
     private var selected: LocalDate = LocalDate.now()
@@ -87,6 +119,7 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         loadLocal()
+        updateLauncherIcon(this); scheduleDayChange(this)
         hiddenCals = prefs.getStringSet("hidden", emptySet())!!.toMutableSet()
         if (Build.VERSION.SDK_INT >= 33) runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1) }
         render()
