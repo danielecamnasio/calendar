@@ -156,6 +156,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        viewMode = prefs.getString("initial_view", "month")!!
         loadLocal()
         updateLauncherIcon(this); scheduleDayChange(this)
         hiddenCals = prefs.getStringSet("hidden", emptySet())!!.toMutableSet()
@@ -330,7 +331,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.43-next")
+        rowIn(i, "i", "Calendario", "1.0.44-next")
     }
 
     private fun header(): View {
