@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         }
     }
     private val prefs by lazy { getSharedPreferences("calendar", MODE_PRIVATE) }
-    private var viewMode = prefs.getString("initial_view", "month")!! // year month week day agenda
+    private var viewMode = "month" // year month week day agenda
     private var selected: LocalDate = LocalDate.now()
     private var cursorMonth: YearMonth = YearMonth.now()
     private var events = mutableListOf<CalEvent>()
@@ -330,7 +330,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.42-next")
+        rowIn(i, "i", "Calendario", "1.0.43-next")
     }
 
     private fun header(): View {
