@@ -263,6 +263,7 @@ class MainActivity : Activity() {
             "week" -> weekView(body, fixedTop)
             "day" -> dayView(body, fixedTop)
             "agenda" -> agendaView(body)
+            "settings" -> settingsView(body)
             else -> monthView(body)
         }
         scroll.addView(body)
@@ -279,10 +280,53 @@ class MainActivity : Activity() {
             setOnClickListener { editor(null, selected) }
         }
         val w = (resources.displayMetrics.widthPixels * 0.72f).toInt()
-        if (viewMode != "year") root.addView(add, FrameLayout.LayoutParams(w, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        if (viewMode != "year" && viewMode != "settings") root.addView(add, FrameLayout.LayoutParams(w, dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             .apply { bottomMargin = dp(20) })
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(root); root.requestApplyInsets()
+    }
+
+    private fun settingsView(body: LinearLayout) {
+        fun card(title: String): LinearLayout {
+            body.addView(txt(title, 15f, true, muted).apply { setPadding(dp(6), dp(18), 0, dp(8)) })
+            val c = col().apply { background = shape(card, 22); setPadding(dp(18), dp(6), dp(18), dp(6)) }
+            body.addView(c); return c
+        }
+        fun rowIn(c: LinearLayout, icon: String, label: String, sub: String, click: (() -> Unit)? = null) {
+            val r = row().apply { setPadding(0, dp(14), 0, dp(14)); if (click != null) setOnClickListener { click() } }
+            r.addView(txt(icon, 18f, true, Color.WHITE).apply { gravity = Gravity.CENTER; background = shape(accent, 18) },
+                LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
+            val t = col(); t.addView(txt(label, 18f)); if (sub.isNotEmpty()) t.addView(txt(sub, 14f, false, muted))
+            r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+            if (click != null) r.addView(txt("›", 22f, false, muted))
+            c.addView(r)
+        }
+        val ncUrl = prefs.getString("nc_url", null); val ncUser = prefs.getString("nc_user", "")!!
+        val a = card("Account")
+        rowIn(a, "☁", "Nextcloud", if (ncUrl == null) "Non collegato" else ncUser) { accountDialog() }
+        rowIn(a, "⟳", "Sincronizza adesso", "") { syncNextcloud(true) }
+        val c = card("Calendari visibili")
+        val names = (calendars.map { it.name } + events.map { it.calendar }).distinct().filter { !it.contains("trash", true) }
+            .sortedBy { when(it){"Appuntamenti"->0;"Compleanni"->1;else->2} }
+        if (names.isEmpty()) rowIn(c, "✓", "Nessun calendario", "Collega Nextcloud")
+        names.forEach { name ->
+            val r = row().apply { setPadding(0, dp(14), 0, dp(14)) }
+            val color = calendars.firstOrNull { it.name == name }?.color ?: accent
+            val mark = txt("", 13f, true, Color.WHITE).apply { gravity = Gravity.CENTER }
+            fun paint() { val on = name !in hiddenCals; mark.text = if (on) "✓" else ""
+                mark.background = GradientDrawable().apply { shape = GradientDrawable.OVAL
+                    if (on) setColor(color) else { setColor(Color.TRANSPARENT); setStroke(dp(2), muted) } } }
+            paint(); r.addView(mark, LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(14) })
+            r.addView(txt(name, 18f), LinearLayout.LayoutParams(0, -2, 1f))
+            r.setOnClickListener { if (name in hiddenCals) hiddenCals.remove(name) else hiddenCals.add(name)
+                prefs.edit().putStringSet("hidden", hiddenCals).apply(); paint() }
+            c.addView(r)
+        }
+        val v = card("Vista")
+        rowIn(v, "▦", "Vista iniziale", "Mese")
+        rowIn(v, "◐", "Tema", "Come il telefono")
+        val i = card("Informazioni")
+        rowIn(i, "i", "Calendario", "1.0.41-next")
     }
 
     private fun header(): View {
@@ -294,6 +338,7 @@ class MainActivity : Activity() {
         val title = when (viewMode) {
             "year" -> cursorMonth.year.toString()
             "agenda" -> "Programma"
+            "settings" -> "Impostazioni"
             else -> monthName(cursorMonth)
         }
         h.addView(txt(title, 23f, true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -544,7 +589,7 @@ class MainActivity : Activity() {
         head.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_menu_gear); setColorFilter(ink)
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Impostazioni"
-            setOnClickListener { d.dismiss(); accountDialog() }
+            setOnClickListener { d.dismiss(); viewMode = "settings"; render() }
         }, LinearLayout.LayoutParams(dp(42), dp(35)))
         p.addView(head)
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(2), dp(6), dp(10)) })
