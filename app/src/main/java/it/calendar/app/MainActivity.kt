@@ -369,7 +369,7 @@ class MainActivity : Activity() {
         }
         if (monthExpanded) return
         val selHead = row().apply { setPadding(dp(4), dp(12), 0, dp(8)) }
-        selHead.addView(txt(selected.dayOfMonth.toString(), 24f, true))
+        selHead.addView(txt(selected.dayOfMonth.toString(), 19f, true))
         selHead.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.SHORT, itLocale).uppercase(itLocale), 15f, true))
         body.addView(selHead)
         val dayEvents = eventsOn(selected)
@@ -477,8 +477,8 @@ class MainActivity : Activity() {
 
     private fun dayView(body: LinearLayout, fixedTop: LinearLayout) {
         val head = row().apply { setPadding(dp(4), dp(6), 0, dp(12)) }
-        head.addView(txt(selected.dayOfMonth.toString(), 24f, true, if (dark) Color.BLACK else Color.WHITE)
-            .apply { background = shape(if (dark) Color.WHITE else ink, 9); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(52), dp(42)))
+        head.addView(txt(selected.dayOfMonth.toString(), 19f, true, if (dark) Color.BLACK else Color.WHITE)
+            .apply { background = shape(if (dark) Color.WHITE else ink, 9); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
         head.addView(txt("  " + selected.dayOfWeek.getDisplayName(TextStyle.FULL, itLocale), 18f))
         fixedTop.addView(head)
         eventsOn(selected).filter { it.allDay }.forEach { body.addView(eventRow(it)) }
