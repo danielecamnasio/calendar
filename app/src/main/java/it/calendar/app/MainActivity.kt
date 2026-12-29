@@ -331,7 +331,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.45-next")
+        rowIn(i, "i", "Calendario", "1.0.46-next")
     }
 
     private fun header(): View {
@@ -619,7 +619,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; background = shape(accent, 14)
         }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
         val accountTexts = col()
-        accountTexts.addView(txt(if (ncUrl == null) "Nextcloud non collegato" else "Nextcloud", 20f, true))
+        accountTexts.addView(txt(if (ncUrl == null) "Nextcloud" else "Nextcloud", 20f, true))
         accountTexts.addView(txt(if (ncUrl == null) "Tocca per collegare" else ncUser, 14f, false, muted))
         accountRow.addView(accountTexts, LinearLayout.LayoutParams(0, -2, 1f))
         val chevron = txt("⌃", 20f, false, muted)
