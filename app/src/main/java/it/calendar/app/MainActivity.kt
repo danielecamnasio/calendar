@@ -331,14 +331,14 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.44-next")
+        rowIn(i, "i", "Calendario", "1.0.45-next")
     }
 
     private fun header(): View {
         val h = row().apply { setPadding(dp(10), dp(10), dp(14), dp(8)) }
-        h.addView(txt("☰", 20f).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(6)); contentDescription = "Menu"
-            setOnClickListener { sideMenu() }
+        h.addView(txt(if (viewMode == "settings") "‹" else "☰", if (viewMode == "settings") 32f else 20f).apply {
+            setPadding(dp(10), dp(6), dp(10), dp(6)); contentDescription = if (viewMode == "settings") "Indietro" else "Menu"
+            setOnClickListener { if (viewMode == "settings") { viewMode = "month"; render() } else sideMenu() }
         })
         val title = when (viewMode) {
             "year" -> cursorMonth.year.toString()
