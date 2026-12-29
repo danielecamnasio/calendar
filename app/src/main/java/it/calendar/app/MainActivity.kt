@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         }
     }
     private val prefs by lazy { getSharedPreferences("calendar", MODE_PRIVATE) }
-    private var viewMode = "month" // year month week day agenda
+    private var viewMode = prefs.getString("initial_view", "month")!! // year month week day agenda
     private var selected: LocalDate = LocalDate.now()
     private var cursorMonth: YearMonth = YearMonth.now()
     private var events = mutableListOf<CalEvent>()
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
     private var searchQuery = ""
     private var todayCell: View? = null
 
-    private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private val dark get() = when (prefs.getString("theme", "system")) { "dark" -> true; "light" -> false; else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES }
     private val bg get() = if (dark) 0xff000000.toInt() else 0xfff7f7f9.toInt()
     private val card get() = if (dark) 0xff171719.toInt() else 0xffffffff.toInt()
     private val ink get() = if (dark) 0xffffffff.toInt() else 0xff111114.toInt()
@@ -323,10 +323,14 @@ class MainActivity : Activity() {
             c.addView(r)
         }
         val v = card("Vista")
-        rowIn(v, "▦", "Vista iniziale", "Mese")
-        rowIn(v, "◐", "Tema", "Come il telefono")
+        rowIn(v, "▦", "Vista iniziale", mapOf("month" to "Mese","week" to "Settimana","day" to "Giorno","year" to "Anno","agenda" to "Programma")[prefs.getString("initial_view","month")] ?: "Mese") {
+            val labels = arrayOf("Mese","Settimana","Giorno","Anno","Programma"); val modes = arrayOf("month","week","day","year","agenda")
+            AlertDialog.Builder(this).setTitle("Vista iniziale").setItems(labels) { _, i -> prefs.edit().putString("initial_view", modes[i]).apply(); render() }.show() }
+        rowIn(v, "◐", "Tema", mapOf("system" to "Come il telefono","dark" to "Scuro","light" to "Chiaro")[prefs.getString("theme","system")] ?: "Come il telefono") {
+            val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
+            AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.41-next")
+        rowIn(i, "i", "Calendario", "1.0.42-next")
     }
 
     private fun header(): View {
@@ -342,7 +346,7 @@ class MainActivity : Activity() {
             else -> monthName(cursorMonth)
         }
         h.addView(txt(title, 23f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        h.addView(txt("⌕", 34f).apply { scaleX = -1f
+        if (viewMode != "settings") h.addView(txt("⌕", 34f).apply { scaleX = -1f
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Cerca"
             setOnClickListener { searchDialog() }
         })
@@ -356,7 +360,7 @@ class MainActivity : Activity() {
                 todayCell?.post { todayCell?.elevation = dp(8).toFloat(); todayCell?.animate()?.scaleX(1.45f)?.scaleY(1.45f)?.setDuration(180)
                     ?.withEndAction { todayCell?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(220)?.start() }?.start() } }
         }
-        h.addView(todayBox, LinearLayout.LayoutParams(dp(28), dp(28)))
+        if (viewMode != "settings") h.addView(todayBox, LinearLayout.LayoutParams(dp(28), dp(28)))
         return h
     }
 
