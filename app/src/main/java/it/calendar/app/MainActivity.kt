@@ -512,7 +512,7 @@ class MainActivity : Activity() {
                     val wr = row()
                     for (i in 0 until 7) {
                         val d = day++
-                        val t = txt(if (d in 1..ym.lengthOfMonth()) d.toString() else "", 11f, false,
+                        val t = txt(if (d in 1..ym.lengthOfMonth()) d.toString() else "", 9f, false,
                             if (i == 6) red else ink).apply { gravity = Gravity.CENTER }
                         if (d in 1..ym.lengthOfMonth()) {
                             t.background = shape(card, 4)
