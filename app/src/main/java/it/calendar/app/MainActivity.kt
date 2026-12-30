@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.62-next")
+        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.63-next")
     }
 
     private fun header(): View {
@@ -614,9 +614,7 @@ class MainActivity : Activity() {
         val ncUser = prefs.getString("nc_user", "")!!
         val calBox = col()
         val accountRow = row().apply { setPadding(dp(16), dp(10), dp(12), dp(10)) }
-        accountRow.addView(txt("☁", 18f, true, Color.WHITE).apply {
-            gravity = Gravity.CENTER; background = shape(accent, 14)
-        }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
+        accountRow.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_nextcloud) }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
         val accountTexts = col()
         accountTexts.addView(txt(if (ncUrl == null) "Nextcloud" else "Nextcloud", 20f, true))
         accountTexts.addView(txt(if (ncUrl == null) "Tocca per collegare" else ncUser, 14f, false, muted))
