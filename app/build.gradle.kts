@@ -8,3 +8,4 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies { implementation("sesl.androidx.core:core:1.19.0+1.0.29-sesl9+rev6"); implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.38-sesl9+rev8"); implementation("com.squareup.okhttp3:okhttp:4.12.0") }
+configurations.all { exclude(group = "com.google.guava", module = "listenablefuture") }
