@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.60-next")
+        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.61-next")
     }
 
     private fun header(): View {
