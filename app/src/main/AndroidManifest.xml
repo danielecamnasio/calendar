@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-    <application android:label="Calendario" android:icon="@mipmap/ic_day_28_0" android:roundIcon="@mipmap/ic_day_28_0" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="true">
+    <application android:label="Calendario" android:icon="@mipmap/ic_day_28_0" android:roundIcon="@mipmap/ic_day_28_0" android:theme="@style/Theme.AppCompat.NoActionBar" android:allowBackup="true">
         <activity android:name=".MainActivity" android:exported="true"/>
         <activity-alias android:name=".Day1_0" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_day_1_0" android:label="Calendario" android:targetActivity=".MainActivity">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
