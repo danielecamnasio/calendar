@@ -294,9 +294,9 @@ class MainActivity : Activity() {
             val c = col().apply { background = shape(card, 22); setPadding(dp(18), dp(6), dp(18), dp(6)) }
             body.addView(c); return c
         }
-        fun rowIn(c: LinearLayout, icon: String, label: String, sub: String, click: (() -> Unit)? = null) {
+        fun rowIn(c: LinearLayout, icon: Int, label: String, sub: String, click: (() -> Unit)? = null) {
             val r = row().apply { setPadding(0, dp(14), 0, dp(14)); if (click != null) setOnClickListener { click() } }
-            r.addView(txt(icon, 18f, true, Color.WHITE).apply { gravity = Gravity.CENTER; background = shape(accent, 18) },
+            r.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(icon); setColorFilter(Color.WHITE); setPadding(dp(7),dp(7),dp(7),dp(7)); background = shape(accent, 18) },
                 LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
             val t = col(); t.addView(txt(label, 18f)); if (sub.isNotEmpty()) t.addView(txt(sub, 14f, false, muted))
             r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
@@ -305,12 +305,12 @@ class MainActivity : Activity() {
         }
         val ncUrl = prefs.getString("nc_url", null); val ncUser = prefs.getString("nc_user", "")!!
         val a = card("Account")
-        rowIn(a, "☁", "Nextcloud", if (ncUrl == null) "Non collegato" else ncUser) { accountDialog() }
-        rowIn(a, "⟳", "Sincronizza adesso", "") { syncNextcloud(true) }
+        rowIn(a, R.drawable.ic_cloud, "Nextcloud", if (ncUrl == null) "Non collegato" else ncUser) { accountDialog() }
+        rowIn(a, R.drawable.ic_sync, "Sincronizza adesso", "") { syncNextcloud(true) }
         val c = card("Calendari visibili")
         val names = (calendars.map { it.name } + events.map { it.calendar }).distinct().filter { !it.contains("trash", true) }
             .sortedBy { when(it){"Appuntamenti"->0;"Compleanni"->1;else->2} }
-        if (names.isEmpty()) rowIn(c, "✓", "Nessun calendario", "Collega Nextcloud")
+        if (names.isEmpty()) rowIn(c, R.drawable.ic_calendar, "Nessun calendario", "Collega Nextcloud")
         names.forEach { name ->
             val r = row().apply { setPadding(0, dp(14), 0, dp(14)) }
             val color = calendars.firstOrNull { it.name == name }?.color ?: accent
@@ -325,14 +325,14 @@ class MainActivity : Activity() {
             c.addView(r)
         }
         val v = card("Vista")
-        rowIn(v, "▦", "Vista iniziale", mapOf("month" to "Mese","week" to "Settimana","day" to "Giorno","year" to "Anno","agenda" to "Programma")[prefs.getString("initial_view","month")] ?: "Mese") {
+        rowIn(v, R.drawable.ic_grid, "Vista iniziale", mapOf("month" to "Mese","week" to "Settimana","day" to "Giorno","year" to "Anno","agenda" to "Programma")[prefs.getString("initial_view","month")] ?: "Mese") {
             val labels = arrayOf("Mese","Settimana","Giorno","Anno","Programma"); val modes = arrayOf("month","week","day","year","agenda")
             AlertDialog.Builder(this).setTitle("Vista iniziale").setItems(labels) { _, i -> prefs.edit().putString("initial_view", modes[i]).apply(); render() }.show() }
-        rowIn(v, "◐", "Tema", mapOf("system" to "Come il telefono","dark" to "Scuro","light" to "Chiaro")[prefs.getString("theme","system")] ?: "Come il telefono") {
+        rowIn(v, R.drawable.ic_theme, "Tema", mapOf("system" to "Come il telefono","dark" to "Scuro","light" to "Chiaro")[prefs.getString("theme","system")] ?: "Come il telefono") {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.58-next")
+        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.59-next")
     }
 
     private fun header(): View {
@@ -822,7 +822,7 @@ class MainActivity : Activity() {
             if (!e.isReminder) {
                 cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
                 val r = row().apply { setPadding(0, dp(14), 0, dp(14)) }
-                r.addView(txt("◷", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                r.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_time); setColorFilter(muted); setPadding(dp(4),dp(4),dp(12),dp(4)) }, LinearLayout.LayoutParams(dp(40), dp(32)))
                 r.addView(txt("Tutto il giorno", 18f), LinearLayout.LayoutParams(0, -2, 1f))
                 r.addView(Switch(this).apply {
                     isChecked = e.allDay
@@ -839,7 +839,7 @@ class MainActivity : Activity() {
                     setTextColor(ink); setHintTextColor(muted); textSize = 18f
                 }
                 cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
-                val lr = row(); lr.addView(txt("◎", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                val lr = row(); lr.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_location); setColorFilter(muted); setPadding(dp(4),dp(4),dp(12),dp(4)) }, LinearLayout.LayoutParams(dp(40), dp(32)))
                 lr.addView(locIn, LinearLayout.LayoutParams(0, -2, 1f)); cardBox.addView(lr)
                 fieldRow("▦", e.calendar) {
                     val names = (listOf("Calendario") + calendars.map { it.name }).distinct()
@@ -879,7 +879,7 @@ class MainActivity : Activity() {
                     setTextColor(ink); setHintTextColor(muted); textSize = 18f; minLines = 1
                 }
                 cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
-                val nr = row(); nr.addView(txt("☰", 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                val nr = row(); nr.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_notes); setColorFilter(muted); setPadding(dp(4),dp(4),dp(12),dp(4)) }, LinearLayout.LayoutParams(dp(40), dp(32)))
                 nr.addView(notesIn, LinearLayout.LayoutParams(0, -2, 1f)); cardBox.addView(nr)
                 notesIn.setOnFocusChangeListener { _, has -> if (!has) e.notes = notesIn.text.toString() }
                 root.tag = notesIn
