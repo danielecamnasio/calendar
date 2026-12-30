@@ -332,15 +332,12 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.52-next")
+        rowIn(i, "i", "Calendario", "1.0.53-next")
     }
 
     private fun header(): View {
         val h = row().apply { setPadding(dp(10), dp(10), dp(14), dp(8)) }
-        h.addView(txt(if (viewMode == "settings") "‹" else "☰", if (viewMode == "settings") 32f else 20f).apply {
-            setPadding(dp(10), dp(6), dp(10), dp(6)); contentDescription = if (viewMode == "settings") "Indietro" else "Menu"
-            setOnClickListener { if (viewMode == "settings") { viewMode = "month"; render() } else sideMenu() }
-        })
+        h.addView(android.widget.ImageView(this).apply { setImageResource(if (viewMode == "settings") androidx.appcompat.R.drawable.sesl_ic_ab_back_dark else androidx.appcompat.R.drawable.sesl_ic_menu_overflow_dark); setColorFilter(ink); setPadding(dp(12), dp(12), dp(12), dp(12)); contentDescription = if (viewMode == "settings") "Indietro" else "Menu"; setOnClickListener { if (viewMode == "settings") { viewMode = "month"; render() } else sideMenu() } }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val title = when (viewMode) {
             "year" -> cursorMonth.year.toString()
             "agenda" -> "Programma"
