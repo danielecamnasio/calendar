@@ -6,4 +6,4 @@ android {
     buildTypes { getByName("release") { signingConfig = signingConfigs.getByName("release"); isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
-dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.38-sesl9+rev8") { exclude(group="androidx.core") }; implementation("com.squareup.okhttp3:okhttp:4.12.0") }
+dependencies { implementation("androidx.core:core-ktx:1.15.0"); implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.38-sesl9+rev8") { exclude(group="sesl.androidx.core") }; implementation("com.squareup.okhttp3:okhttp:4.12.0") }
