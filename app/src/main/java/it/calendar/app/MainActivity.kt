@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.50-next")
+        rowIn(i, "i", "Calendario", "1.0.51-next")
     }
 
     private fun header(): View {
@@ -348,10 +348,11 @@ class MainActivity : Activity() {
             else -> monthName(cursorMonth)
         }
         h.addView(txt(title, 23f, true), LinearLayout.LayoutParams(0, -2, 1f))
-        if (viewMode != "settings") h.addView(txt("⌕", 34f).apply { scaleX = -1f
-            setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Cerca"
+        if (viewMode != "settings") h.addView(android.widget.ImageView(this).apply {
+            setImageResource(androidx.appcompat.R.drawable.sesl_ic_search_api); setColorFilter(ink)
+            setPadding(dp(10), dp(8), dp(10), dp(8)); contentDescription = "Cerca"
             setOnClickListener { searchDialog() }
-        })
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
         val todayBox = txt(LocalDate.now().dayOfMonth.toString(), 12f, true).apply {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
