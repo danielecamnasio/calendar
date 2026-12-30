@@ -332,7 +332,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.59-next")
+        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.60-next")
     }
 
     private fun header(): View {
@@ -800,10 +800,10 @@ class MainActivity : Activity() {
                 setTextColor(ink); setHintTextColor(muted)
             }
             cardBox.addView(titleIn)
-            fun fieldRow(icon: String, label: String, color: Int = ink, click: () -> Unit) {
+            fun fieldRow(icon: Int, label: String, color: Int = ink, click: () -> Unit) {
                 cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
                 val r = row().apply { setPadding(0, dp(16), 0, dp(16)); setOnClickListener { click() } }
-                r.addView(txt(icon, 18f, false, muted), LinearLayout.LayoutParams(dp(40), -2))
+                r.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(icon); setColorFilter(muted); setPadding(dp(4),dp(4),dp(12),dp(4)) }, LinearLayout.LayoutParams(dp(40), dp(32)))
                 r.addView(txt(label, 18f, false, color), LinearLayout.LayoutParams(0, -2, 1f))
                 cardBox.addView(r)
             }
@@ -830,9 +830,9 @@ class MainActivity : Activity() {
                 })
                 cardBox.addView(r)
             }
-            fieldRow("▦", dayShort(dateOf(e.start)) + if (e.allDay) "" else "   " + fmtTime(e.start)) { pickDateTime(true) }
+            fieldRow(R.drawable.ic_calendar, dayShort(dateOf(e.start)) + if (e.allDay) "" else "   " + fmtTime(e.start)) { pickDateTime(true) }
             if (!e.isReminder && !e.allDay)
-                fieldRow("→", dayShort(dateOf(e.end)) + "   " + fmtTime(e.end)) { pickDateTime(false) }
+                fieldRow(R.drawable.ic_arrow, dayShort(dateOf(e.end)) + "   " + fmtTime(e.end)) { pickDateTime(false) }
             if (!e.isReminder) {
                 val locIn = EditText(this).apply {
                     hint = "Posizione"; setText(e.location); background = null
@@ -841,7 +841,7 @@ class MainActivity : Activity() {
                 cardBox.addView(divider(), LinearLayout.LayoutParams(-1, dp(1)))
                 val lr = row(); lr.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_location); setColorFilter(muted); setPadding(dp(4),dp(4),dp(12),dp(4)) }, LinearLayout.LayoutParams(dp(40), dp(32)))
                 lr.addView(locIn, LinearLayout.LayoutParams(0, -2, 1f)); cardBox.addView(lr)
-                fieldRow("▦", e.calendar) {
+                fieldRow(R.drawable.ic_calendar, e.calendar) {
                     val names = (listOf("Calendario") + calendars.map { it.name }).distinct()
                     AlertDialog.Builder(this).setTitle("Calendario")
                         .setItems(names.toTypedArray()) { _, i ->
@@ -857,7 +857,7 @@ class MainActivity : Activity() {
             }
             val reminderLabels = listOf(-1 to "Nessun preavviso", 0 to "All'ora dell'evento",
                 10 to "10 minuti prima", 30 to "30 minuti prima", 60 to "1 ora prima", 1440 to "1 giorno prima")
-            fieldRow("♪", reminderLabels.firstOrNull { it.first == e.reminderMin }?.second ?: "Preavviso",
+            fieldRow(R.drawable.ic_sound, reminderLabels.firstOrNull { it.first == e.reminderMin }?.second ?: "Preavviso",
                 if (e.reminderMin < 0) muted else ink) {
                 AlertDialog.Builder(this).setTitle("Preavviso")
                     .setItems(reminderLabels.map { it.second }.toTypedArray()) { _, i ->
@@ -866,7 +866,7 @@ class MainActivity : Activity() {
             }
             val repeatLabels = listOf("none" to "Non ripetere", "daily" to "Ogni giorno",
                 "weekly" to "Ogni settimana", "monthly" to "Ogni mese", "yearly" to "Ogni anno")
-            fieldRow("↻", repeatLabels.firstOrNull { it.first == e.repeat }?.second ?: "Ripeti",
+            fieldRow(R.drawable.ic_repeat, repeatLabels.firstOrNull { it.first == e.repeat }?.second ?: "Ripeti",
                 if (e.repeat == "none") muted else ink) {
                 AlertDialog.Builder(this).setTitle("Ripetizione")
                     .setItems(repeatLabels.map { it.second }.toTypedArray()) { _, i ->
