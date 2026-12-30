@@ -24,7 +24,7 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
           test -x "$SDKMANAGER"
-          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0"
+          "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "platforms;android-37"
       - name: Restore launcher icons
         run: |
           mkdir -p app/src/main/res/mipmap-xxxhdpi
