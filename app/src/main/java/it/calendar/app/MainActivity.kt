@@ -67,7 +67,7 @@ class DayChangeReceiver : BroadcastReceiver() {
     }
 }
 
-class MainActivity : androidx.appcompat.app.AppCompatActivity() {
+class MainActivity : Activity() {
     fun seslIcon(name: String, fallback: Int): Int { val id = resources.getIdentifier(name, "drawable", "androidx.appcompat"); return if (id != 0) id else fallback }
 
     companion object {
@@ -332,7 +332,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, "i", "Calendario", "1.0.48-next")
+        rowIn(i, "i", "Calendario", "1.0.49-next")
     }
 
     private fun header(): View {
@@ -593,7 +593,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         }
         val head = row().apply { gravity = Gravity.END }
         head.addView(ImageView(this).apply {
-            setImageResource(seslIcon("sesl_ic_settings", R.drawable.ic_menu_gear)); setColorFilter(ink)
+            setImageResource(R.drawable.ic_menu_gear); setColorFilter(ink)
             setPadding(dp(10), dp(4), dp(10), dp(4)); contentDescription = "Impostazioni"
             setOnClickListener { d.dismiss(); viewMode = "settings"; render() }
         }, LinearLayout.LayoutParams(dp(42), dp(35)))
@@ -662,7 +662,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         p.addView(dottedDivider(), LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(6), dp(14), dp(6), dp(10)) })
         val trashRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
             setOnClickListener { d.dismiss(); Toast.makeText(this@MainActivity, "Cestino: in arrivo", Toast.LENGTH_SHORT).show() } }
-        trashRow.addView(ImageView(this).apply { setImageResource(seslIcon("sesl_ic_delete", R.drawable.ic_menu_trash)); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(14) })
+        trashRow.addView(ImageView(this).apply { setImageResource(R.drawable.ic_menu_trash); setColorFilter(ink) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(14) })
         trashRow.addView(txt("Cestino", 19f))
         p.addView(trashRow)
         val syncRow = row().apply { setPadding(dp(16), dp(13), dp(12), dp(13))
