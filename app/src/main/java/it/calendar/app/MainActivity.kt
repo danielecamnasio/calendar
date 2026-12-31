@@ -56,7 +56,7 @@ class ReminderReceiver : BroadcastReceiver() {
             NotificationChannel("reminders", "Promemoria", NotificationManager.IMPORTANCE_HIGH))
         val n = Notification.Builder(ctx, "reminders")
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title).setContentText("Calendario").setAutoCancel(true).build()
+            .setContentTitle(title).setContentText("cDesk").setAutoCancel(true).build()
         runCatching { nm.notify((System.currentTimeMillis() % 100000).toInt(), n) }
     }
 }
@@ -370,7 +370,7 @@ class MainActivity : Activity() {
             val labels = arrayOf("Come il telefono","Scuro","Chiaro"); val vals = arrayOf("system","dark","light")
             AlertDialog.Builder(this).setTitle("Tema").setItems(labels) { _, i -> prefs.edit().putString("theme", vals[i]).apply(); render() }.show() }
         val i = card("Informazioni")
-        rowIn(i, R.drawable.ic_info, "Calendario", "1.0.65-next")
+        rowIn(i, R.drawable.ic_info, "cDesk", packageManager.getPackageInfo(packageName, 0).versionName ?: "")
     }
 
     private fun header(): View {

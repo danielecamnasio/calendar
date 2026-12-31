@@ -1,4 +1,4 @@
-# Calendario (calendar-next)
+# cDesk (calendar-next)
 
 Calendario Android in stile One UI, con sincronizzazione Nextcloud via CalDAV.
 Eventi locali, viste Anno/Mese/Settimana/Giorno/Programma, eventi e promemoria.
