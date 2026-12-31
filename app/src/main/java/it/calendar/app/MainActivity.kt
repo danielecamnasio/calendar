@@ -41,7 +41,9 @@ data class CalEvent(
     var repeat: String = "none",
     var isReminder: Boolean = false,
     var href: String = "",
-    var color: Int = 0xff3b82f6.toInt()
+    var color: Int = 0xff3b82f6.toInt(),
+    var interval: Int = 1,
+    var lastDay: LocalDate? = null
 )
 
 data class CalInfo(val name: String, val url: String, val color: Int)
@@ -134,6 +136,8 @@ class MainActivity : Activity() {
     private var cursorMonth: YearMonth = YearMonth.now()
     private var events = mutableListOf<CalEvent>()
     private var calendars = mutableListOf<CalInfo>()
+    // Deleted (or being deleted) on Nextcloud: a sync already in flight must not bring them back.
+    private val deletedHrefs = mutableSetOf<String>()
     private var hiddenCals = mutableSetOf<String>()
     private var searchQuery = ""
     private var todayCell: View? = null
@@ -265,18 +269,10 @@ class MainActivity : Activity() {
             val endDate = dateOf(maxOf(e.start, e.end - 1))
             return if (!endDate.isBefore(from) && !startDate.isAfter(to)) listOf(e) else emptyList()
         }
-        val out = mutableListOf<CalEvent>(); var d = startDate; var guard = 0
-        while (!d.isAfter(to) && guard++ < 400) {
-            if (!d.isBefore(from)) {
-                val s = msOf(d, timeOf(e.start))
-                out.add(e.copy(start = s, end = s + dur))
-            }
-            d = when (e.repeat) {
-                "daily" -> d.plusDays(1); "weekly" -> d.plusWeeks(1)
-                "monthly" -> d.plusMonths(1); "yearly" -> d.plusYears(1); else -> break
-            }
+        return occurrenceDays(startDate, e.repeat, e.interval, e.lastDay, from, to).map { d ->
+            val s = msOf(d, timeOf(e.start))
+            e.copy(start = s, end = s + dur)
         }
-        return out
     }
     private fun eventsBetween(from: LocalDate, to: LocalDate): List<CalEvent> =
         events.filter { it.calendar !in hiddenCals }
@@ -981,11 +977,28 @@ class MainActivity : Activity() {
         else Toast.makeText(this, "Salvato", Toast.LENGTH_SHORT).show()
     }
     private fun deleteEvent(e: CalEvent) {
+        // e can be a single occurrence: keep the stored event, to restore it if Nextcloud refuses.
+        val removed = events.filter { it.id == e.id }
         events.removeAll { it.id == e.id }; saveLocal(); render()
-        if (e.href.isNotBlank()) Thread {
-            runCatching { http("DELETE", absolute(e.href), null) }
-            runOnUiThread { Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show() }
-        }.start() else Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show()
+        if (e.href.isBlank()) { Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show(); return }
+        val target = absolute(e.href)
+        deletedHrefs.add(target)
+        Thread {
+            val result = runCatching { http("DELETE", target, null).first }
+            val code = result.getOrNull()
+            // 404 and 410: it was already gone from the server.
+            val done = code != null && (code in 200..299 || code == 404 || code == 410)
+            runOnUiThread {
+                if (done) Toast.makeText(this, "Eliminato", Toast.LENGTH_SHORT).show()
+                else {
+                    deletedHrefs.remove(target)
+                    if (events.none { it.id == e.id }) events.addAll(removed)
+                    saveLocal(); render()
+                    val why = if (code != null) "Nextcloud ha risposto $code" else "Nextcloud non raggiungibile"
+                    Toast.makeText(this, "Evento non eliminato: $why", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     // ---------- Nextcloud CalDAV ----------
@@ -1001,7 +1014,7 @@ class MainActivity : Activity() {
     }
     private val httpClient by lazy { OkHttpClient.Builder()
         .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build() }
+        .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build() }
     private fun http(method: String, url: String, body: String?, depth: String? = null): Pair<Int, String> {
         val rb = Request.Builder().url(url)
             .header("Authorization", authHeader())
@@ -1047,15 +1060,12 @@ class MainActivity : Activity() {
                     found.add(CalInfo(displayName, absolute(href), color))
                 }
                 if (found.isEmpty()) throw Exception("Nessun calendario trovato su Nextcloud")
-                val from = LocalDate.now().minusMonths(2); val to = LocalDate.now().plusMonths(4)
-                val fmt = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-                val startUtc = from.atStartOfDay(ZoneOffset.UTC).format(fmt)
-                val endUtc = to.atStartOfDay(ZoneOffset.UTC).format(fmt)
-                val report = """<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="$startUtc" end="$endUtc"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"""
+                val report = """<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>"""
                 val remote = mutableListOf<CalEvent>()
+                val failed = mutableListOf<CalInfo>()
                 for (cal in found) {
                     val (rc, rxml) = http("REPORT", cal.url, report, "1")
-                    if (rc !in 200..299) continue
+                    if (rc !in 200..299) { failed.add(cal); continue }
                     for (r in Regex("<d:response>(.*?)</d:response>", RegexOption.DOT_MATCHES_ALL).findAll(rxml)) {
                         val block = r.groupValues[1]
                         val href = Regex("<d:href>(.*?)</d:href>").find(block)?.groupValues?.get(1)?.trim() ?: continue
@@ -1066,12 +1076,19 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     calendars = found
-                    events.removeAll { it.href.isNotEmpty() }
-                    events.addAll(remote)
-                    remote.forEach { scheduleReminder(it) }
+                    // A calendar that could not be read keeps the events it already had.
+                    val failedUrls = failed.map { it.url }
+                    events.removeAll { it.href.isNotEmpty() && it.calendarUrl !in failedUrls }
+                    val current = remote.filter { absolute(it.href) !in deletedHrefs }
+                    events.addAll(current)
+                    // Android allows 500 alarms per app: only set those of the coming months.
+                    val alarmLimit = msOf(LocalDate.now().plusMonths(4), LocalTime.MIDNIGHT)
+                    current.filter { it.start < alarmLimit }.forEach { scheduleReminder(it) }
                     render()
-                    if (announce) Toast.makeText(this,
-                        "Sincronizzato: ${found.size} calendari, ${remote.size} eventi", Toast.LENGTH_LONG).show()
+                    if (failed.isNotEmpty()) Toast.makeText(this,
+                        "Calendari non aggiornati: ${failed.joinToString { it.name }}", Toast.LENGTH_LONG).show()
+                    else if (announce) Toast.makeText(this,
+                        "Sincronizzato: ${found.size} calendari, ${current.size} eventi", Toast.LENGTH_LONG).show()
                 }
             } catch (ex: Exception) {
                 runOnUiThread {
@@ -1090,7 +1107,8 @@ class MainActivity : Activity() {
             if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty())
                 lines[lines.lastIndex] = lines.last() + line.drop(1) else lines.add(line)
         }
-        fun field(name: String): String? = lines.firstOrNull {
+        val vevent = mainVEvent(lines) ?: return null
+        fun field(name: String): String? = vevent.own.firstOrNull {
             it.uppercase().startsWith("$name:") || it.uppercase().startsWith("$name;")
         }?.substringAfter(":")?.trim()
         fun parseDate(v: String?): Pair<Long, Boolean>? {
@@ -1123,7 +1141,7 @@ class MainActivity : Activity() {
             rrule.contains("FREQ=MONTHLY") -> "monthly"; rrule.contains("FREQ=YEARLY") -> "yearly"
             else -> "none"
         }
-        val alarm = lines.joinToString("\n").let {
+        val alarm = vevent.nested.joinToString("\n").let {
             Regex("TRIGGER[^:\\n]*:(-?P[^\\n]*)").find(it)?.groupValues?.get(1)
         }
         val reminder = when {
@@ -1140,7 +1158,8 @@ class MainActivity : Activity() {
             location = (field("LOCATION") ?: "").replace("\\,", ","),
             notes = (field("DESCRIPTION") ?: "").replace("\\n", "\n").replace("\\,", ","),
             calendar = cal.name, calendarUrl = cal.url, reminderMin = reminder,
-            repeat = repeat, isReminder = false, href = href, color = cal.color)
+            repeat = repeat, isReminder = false, href = href, color = cal.color,
+            interval = ruleInterval(rrule), lastDay = ruleLastDay(rrule, repeat, dateOf(start.first)))
     }
 
     private fun pushEvent(e: CalEvent) {
