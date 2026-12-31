@@ -150,3 +150,7 @@ fun occurrenceDays(start: LocalDate, repeat: String, rule: RepeatRule, lastDay: 
         n += rule.interval
     }
 }
+
+/** Weeks, from Monday, that the month view needs to show every day of [month]: 5, or 6 when they do not fit. */
+fun weeksInGrid(month: YearMonth): Int =
+    maxOf(5, (month.atDay(1).dayOfWeek.value - 1 + month.lengthOfMonth() + 6) / 7)

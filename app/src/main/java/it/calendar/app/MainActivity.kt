@@ -420,13 +420,16 @@ class MainActivity : Activity() {
         body.addView(head)
         val grid = col().apply { clipChildren = false; clipToPadding = false }
         body.clipChildren = false; body.clipToPadding = false
-        val gridH = if (monthExpanded) resources.displayMetrics.heightPixels - dp(230) else resources.displayMetrics.heightPixels / 2 - dp(110)
-        body.addView(grid, LinearLayout.LayoutParams(-1, gridH))
         val first = cursorMonth.atDay(1)
         val offset = first.dayOfWeek.value - 1
+        val weeks = weeksInGrid(cursorMonth)
+        // Folded, a sixth week makes the grid taller, so that the cells keep their height.
+        val gridH = if (monthExpanded) resources.displayMetrics.heightPixels - dp(230)
+            else (resources.displayMetrics.heightPixels / 2 - dp(110)) * weeks / 5
+        body.addView(grid, LinearLayout.LayoutParams(-1, gridH))
         val start = first.minusDays(offset.toLong())
-        val monthEvents = eventsBetween(start, start.plusDays(41))
-        for (week in 0 until 5) {
+        val monthEvents = eventsBetween(start, start.plusDays(weeks * 7L - 1))
+        for (week in 0 until weeks) {
             val r = row().apply { clipChildren = false; clipToPadding = false }
             for (dow in 0 until 7) {
                 val d = start.plusDays((week * 7 + dow).toLong())
@@ -444,7 +447,7 @@ class MainActivity : Activity() {
                 if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
                     num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
                 cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-                monthEvents.filter { d in dateOf(it.start)..dateOf(maxOf(it.start, it.end - 1)) }.take(if (monthExpanded) 5 else 2).forEach { e ->
+                monthEvents.filter { d in dateOf(it.start)..dateOf(maxOf(it.start, it.end - 1)) }.take(if (!monthExpanded) 2 else if (weeks > 5) 4 else 5).forEach { e ->
                     cell.addView(txt(e.title, 9f, false, Color.WHITE).apply {
                         setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
                         background = shape(e.color, 4); setPadding(dp(3), 0, dp(3), 0)
