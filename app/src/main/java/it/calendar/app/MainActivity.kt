@@ -444,7 +444,7 @@ class MainActivity : Activity() {
                 if (d == LocalDate.now()) num.background = shape(if (dark) Color.WHITE else ink, 8).also {
                     num.setTextColor(if (dark) Color.BLACK else Color.WHITE) }
                 cell.addView(num, LinearLayout.LayoutParams(dp(30), dp(28)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-                monthEvents.filter { dateOf(it.start) == d }.take(if (monthExpanded) 5 else 2).forEach { e ->
+                monthEvents.filter { d in dateOf(it.start)..dateOf(maxOf(it.start, it.end - 1)) }.take(if (monthExpanded) 5 else 2).forEach { e ->
                     cell.addView(txt(e.title, 9f, false, Color.WHITE).apply {
                         setSingleLine(true); ellipsize = android.text.TextUtils.TruncateAt.END
                         background = shape(e.color, 4); setPadding(dp(3), 0, dp(3), 0)
