@@ -1,0 +1,5 @@
+# Chiavi di firma: mai nel repository
+*.jks
+*.pfx
+*.p12
+*.keystore
