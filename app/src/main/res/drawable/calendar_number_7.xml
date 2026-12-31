@@ -1,3 +1,5 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="192dp" android:height="192dp" android:viewportWidth="720" android:viewportHeight="720">
-<path android:pathData="M295.053 602 410.574 379.958V392.493H281.11V366H438.89V389.222L329.362 602Z" android:fillType="nonZero"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="281.11" android:startY="366" android:endX="281.11" android:endY="602"><item android:offset="0" android:color="#111411"/><item android:offset="1" android:color="#080B09"/></gradient></aapt:attr></path>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="1080" android:viewportHeight="1080">
+<group android:translateX="180" android:translateY="180">
+<path android:pathData="M284.541 619 416.475 366.17V380.88H269.19V349H450.81V377.069L325.964 619Z" android:fillType="nonZero"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="269.19" android:startY="349" android:endX="269.19" android:endY="619"><item android:offset="0" android:color="#111411"/><item android:offset="1" android:color="#080B09"/></gradient></aapt:attr></path>
+</group>
 </vector>

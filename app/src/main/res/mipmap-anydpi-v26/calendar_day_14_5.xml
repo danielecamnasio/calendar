@@ -1,5 +1,4 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-  <item android:drawable="@mipmap/ic_app"/>
-  <item android:drawable="@drawable/calendar_weekday_5"/>
-  <item android:drawable="@drawable/calendar_number_14"/>
-</layer-list>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/calendar_adaptive_base"/>
+    <foreground android:drawable="@drawable/calendar_overlay_14_5"/>
+</adaptive-icon>

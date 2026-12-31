@@ -654,7 +654,7 @@ class MainActivity : Activity() {
         val ncUser = prefs.getString("nc_user", "")!!
         val calBox = col()
         val accountRow = row().apply { setPadding(dp(16), dp(10), dp(12), dp(10)) }
-        accountRow.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.mipmap.ic_nextcloud) }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
+        accountRow.addView(android.widget.ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_nextcloud_brand) }, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(14) })
         val accountTexts = col()
         accountTexts.addView(txt(if (ncUrl == null) "Nextcloud" else "Nextcloud", 20f, true))
         accountTexts.addView(txt(if (ncUrl == null) "Tocca per collegare" else ncUser, 14f, false, muted))
