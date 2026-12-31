@@ -950,10 +950,14 @@ class MainActivity : Activity() {
                         return@setOnClickListener
                     }
                     if (e.allDay) {
-                        e.start = msOf(dateOf(e.start), LocalTime.MIDNIGHT)
-                        e.end = e.start + 86400000L
+                        val first = dateOf(e.start)
+                        // The editor has no end date for all-day events: keep the length they had.
+                        val days = if (existing?.allDay == true) allDayLength(existing)
+                            else java.time.temporal.ChronoUnit.DAYS.between(first, dateOf(maxOf(e.start, e.end - 1))) + 1
+                        e.start = msOf(first, LocalTime.MIDNIGHT)
+                        e.end = msOf(first.plusDays(days), LocalTime.MIDNIGHT)
                     }
-                    saveEvent(e, existing != null); d.dismiss()
+                    saveEvent(e, existing); d.dismiss()
                 }
             }, LinearLayout.LayoutParams(0, -1, 1f))
             val w = (resources.displayMetrics.widthPixels * 0.66f).toInt()
@@ -969,12 +973,84 @@ class MainActivity : Activity() {
         d.show()
     }
 
-    private fun saveEvent(e: CalEvent, isEdit: Boolean) {
+    private fun allDayLength(e: CalEvent): Long = Math.round((e.end - e.start) / 86400000.0).coerceAtLeast(1)
+
+    /** [shown] is what the editor was opened on: for a series, a single occurrence of it. */
+    private fun saveEvent(e: CalEvent, shown: CalEvent?) {
         val idx = events.indexOfFirst { it.id == e.id }
+        val stored = events.getOrNull(idx)
+        if (stored != null && shown != null && stored.repeat != "none" && e.repeat != "none") {
+            // The change is for the whole series: move its first day by as much as this occurrence moved.
+            val moved = java.time.temporal.ChronoUnit.DAYS.between(dateOf(shown.start), dateOf(e.start))
+            val first = dateOf(stored.start).plusDays(moved)
+            val length = e.end - e.start; val days = allDayLength(e)
+            e.start = msOf(first, timeOf(e.start))
+            e.end = if (e.allDay) msOf(first.plusDays(days), LocalTime.MIDNIGHT) else e.start + length
+            e.lastDay = stored.lastDay?.plusDays(moved)
+        }
+        if (stored != null && stored.repeat != e.repeat) { e.interval = 1; e.lastDay = null }
+        if (stored != null && stored.href.isNotBlank()) { updateRemote(stored, e); return }
         if (idx >= 0) events[idx] = e else events.add(e)
         saveLocal(); scheduleReminder(e); render()
-        if (e.calendarUrl.isNotBlank() || e.href.isNotBlank()) pushEvent(e)
+        if (e.calendarUrl.isNotBlank()) pushEvent(e)
         else Toast.makeText(this, "Salvato", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Changes only the edited fields of the event on Nextcloud, starting from its current version there. */
+    private fun updateRemote(old: CalEvent, e: CalEvent) {
+        val movedCalendar = e.calendarUrl != old.calendarUrl
+        e.calendar = old.calendar; e.calendarUrl = old.calendarUrl; e.color = old.color
+        fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        fun endOf(x: CalEvent) = if (x.allDay) dateOf(x.start).plusDays(allDayLength(x)).atStartOfDay() else local(x.end)
+        val time = TimeEdit(local(old.start), endOf(old), old.allDay, local(e.start), endOf(e), e.allDay)
+        val edit = IcsEdit(
+            title = e.title.takeIf { it != old.title.trim() },
+            location = e.location.takeIf { it != old.location }, notes = e.notes.takeIf { it != old.notes },
+            reminderMin = e.reminderMin.takeIf { it != old.reminderMin }, repeat = e.repeat.takeIf { it != old.repeat },
+            time = time.takeIf { it.oldStart != it.newStart || it.oldEnd != it.newEnd || it.oldAllDay != it.allDay })
+        val notMoved = "Il calendario non è cambiato: sposta l'evento da Nextcloud"
+        if (edit == IcsEdit()) {
+            Toast.makeText(this, if (movedCalendar) notMoved else "Nessuna modifica", Toast.LENGTH_LONG).show(); return
+        }
+        fun replace(with: CalEvent) {
+            val i = events.indexOfFirst { it.id == old.id }
+            if (i >= 0) events[i] = with
+            render()
+        }
+        replace(e)
+        val target = absolute(old.href)
+        Thread {
+            val result = runCatching {
+                // identity: a compressed answer can carry a different ETag.
+                val get = Request.Builder().url(target).header("Authorization", authHeader())
+                    .header("Accept-Encoding", "identity").build()
+                val (ics, etag) = httpClient.newCall(get).execute().use { r ->
+                    if (!r.isSuccessful) throw Exception(if (r.code == 404) "l'evento non esiste più su Nextcloud" else "Nextcloud ha risposto ${r.code}")
+                    (r.body?.string() ?: "") to r.header("ETag")
+                }
+                val updated = patchIcs(ics, edit, ZoneId.systemDefault(), Instant.now())
+                val put = Request.Builder().url(target).header("Authorization", authHeader())
+                    .put(updated.toRequestBody("text/calendar; charset=utf-8".toMediaType()))
+                if (etag != null && !etag.startsWith("W/")) put.header("If-Match", etag)
+                val code = httpClient.newCall(put.build()).execute().use { it.code }
+                if (code == 412) throw Exception("è stato modificato altrove, riprova")
+                if (code !in 200..299) throw Exception("Nextcloud ha risposto $code")
+                parseIcs(updated, CalInfo(old.calendar, old.calendarUrl, old.color), old.href) ?: e
+            }
+            runOnUiThread {
+                val saved = result.getOrNull()
+                if (saved != null) {
+                    replace(saved); scheduleReminder(saved)
+                    Toast.makeText(this, if (movedCalendar) "Salvato. $notMoved" else "Salvato su Nextcloud",
+                        if (movedCalendar) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+                } else {
+                    replace(old)
+                    val ex = result.exceptionOrNull()
+                    val why = if (ex is java.io.IOException) "Nextcloud non raggiungibile" else ex?.message
+                    Toast.makeText(this, "Modifica non salvata: $why", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
     private fun deleteEvent(e: CalEvent) {
         // e can be a single occurrence: keep the stored event, to restore it if Nextcloud refuses.
@@ -1102,11 +1178,7 @@ class MainActivity : Activity() {
         .replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
     private fun parseIcs(ics: String, cal: CalInfo, href: String): CalEvent? {
-        val lines = mutableListOf<String>()
-        ics.replace("\r\n", "\n").split("\n").forEach { line ->
-            if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty())
-                lines[lines.lastIndex] = lines.last() + line.drop(1) else lines.add(line)
-        }
+        val lines = unfoldIcs(ics)
         val vevent = mainVEvent(lines) ?: return null
         fun field(name: String): String? = vevent.own.firstOrNull {
             it.uppercase().startsWith("$name:") || it.uppercase().startsWith("$name;")
@@ -1153,10 +1225,10 @@ class MainActivity : Activity() {
         }
         return CalEvent(
             id = field("UID") ?: href,
-            title = (field("SUMMARY") ?: "(senza titolo)").replace("\\,", ",").replace("\\n", "\n"),
+            title = unescapeIcs(field("SUMMARY") ?: "(senza titolo)"),
             start = start.first, end = end, allDay = start.second,
-            location = (field("LOCATION") ?: "").replace("\\,", ","),
-            notes = (field("DESCRIPTION") ?: "").replace("\\n", "\n").replace("\\,", ","),
+            location = unescapeIcs(field("LOCATION") ?: ""),
+            notes = unescapeIcs(field("DESCRIPTION") ?: ""),
             calendar = cal.name, calendarUrl = cal.url, reminderMin = reminder,
             repeat = repeat, isReminder = false, href = href, color = cal.color,
             interval = ruleInterval(rrule), lastDay = ruleLastDay(rrule, repeat, dateOf(start.first)))
@@ -1192,8 +1264,7 @@ class MainActivity : Activity() {
                     }
                     append("END:VEVENT\r\nEND:VCALENDAR\r\n")
                 }
-                val target = if (e.href.isNotBlank()) absolute(e.href)
-                    else e.calendarUrl.trimEnd('/') + "/" + uid.substringBefore("@") + ".ics"
+                val target = e.calendarUrl.trimEnd('/') + "/" + uid.substringBefore("@") + ".ics"
                 val req = Request.Builder().url(target)
                     .header("Authorization", authHeader())
                     .put(ics.toRequestBody("text/calendar; charset=utf-8".toMediaType())).build()

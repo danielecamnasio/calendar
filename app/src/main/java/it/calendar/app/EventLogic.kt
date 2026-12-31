@@ -7,28 +7,32 @@ import java.time.temporal.ChronoUnit
 /** Main VEVENT of a calendar object: its own lines, and those of its nested components (alarms). */
 class VEvent(val own: List<String>, val nested: List<String>)
 
-/**
- * Isolates the VEVENT, so that DTSTART and RRULE of a VTIMEZONE are never read as the event's.
- * Prefers the series over its single modified occurrences (RECURRENCE-ID).
- */
+/** Position of the main VEVENT, BEGIN and END included. Prefers the series over its single modified occurrences. */
+fun mainVEventRange(lines: List<String>): IntRange? {
+    val ranges = mutableListOf<IntRange>(); var begin = -1
+    lines.forEachIndexed { i, line ->
+        when (line.trim().uppercase()) {
+            "BEGIN:VEVENT" -> begin = i
+            "END:VEVENT" -> { if (begin >= 0) ranges.add(begin..i); begin = -1 }
+        }
+    }
+    return ranges.firstOrNull { r -> r.none { lines[it].uppercase().startsWith("RECURRENCE-ID") } } ?: ranges.firstOrNull()
+}
+
+/** Isolates the VEVENT, so that DTSTART and RRULE of a VTIMEZONE are never read as the event's. */
 fun mainVEvent(lines: List<String>): VEvent? {
-    val found = mutableListOf<VEvent>()
-    var own: MutableList<String>? = null
-    var nested = mutableListOf<String>()
-    var depth = 0
-    for (line in lines) {
+    val range = mainVEventRange(lines) ?: return null
+    val own = mutableListOf<String>(); val nested = mutableListOf<String>(); var depth = 0
+    for (line in lines.subList(range.first + 1, range.last)) {
         val upper = line.trim().uppercase()
-        val current = own
         when {
-            current == null -> if (upper == "BEGIN:VEVENT") { own = mutableListOf(); nested = mutableListOf(); depth = 0 }
-            upper == "END:VEVENT" -> { found.add(VEvent(current, nested)); own = null }
             upper.startsWith("BEGIN:") -> depth++
             upper.startsWith("END:") -> depth--
             depth > 0 -> nested.add(line)
-            else -> current.add(line)
+            else -> own.add(line)
         }
     }
-    return found.firstOrNull { ev -> ev.own.none { it.uppercase().startsWith("RECURRENCE-ID") } } ?: found.firstOrNull()
+    return VEvent(own, nested)
 }
 
 private fun unitOf(repeat: String): ChronoUnit? = when (repeat) {
