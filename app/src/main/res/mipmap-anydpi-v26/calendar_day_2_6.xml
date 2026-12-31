@@ -1,0 +1,5 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@mipmap/ic_app"/>
+  <item android:drawable="@drawable/calendar_weekday_6"/>
+  <item android:drawable="@drawable/calendar_number_2"/>
+</layer-list>

@@ -71,18 +71,51 @@ class MainActivity : Activity() {
     fun seslIcon(name: String, fallback: Int): Int { val id = resources.getIdentifier(name, "drawable", "androidx.appcompat"); return if (id != 0) id else fallback }
 
     companion object {
+        @Synchronized
         fun updateLauncherIcon(ctx: Context) {
             val today = LocalDate.now()
-            val dow = today.dayOfWeek.value - 1
+            val active = ComponentName(ctx, "it.calendar.app.Day${today.dayOfMonth}_${today.dayOfWeek.value - 1}")
+            val fallback = ComponentName(ctx, "it.calendar.app.Launcher")
             val pm = ctx.packageManager
-            for (d in 0..6) for (dom in 1..31) {
-                val comp = ComponentName(ctx, "it.calendar.app.Day${dom}_$d")
-                val state = if (dom == today.dayOfMonth && d == dow)
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                runCatching { pm.setComponentEnabledSetting(comp, state, PackageManager.DONT_KILL_APP) }
+            val changes = mutableListOf<Pair<ComponentName, Int>>()
+
+            fun addChange(component: ComponentName, isDefaultEnabled: Boolean = false) {
+                val current = pm.getComponentEnabledSetting(component)
+                val shouldEnable = component == active
+                val isEnabled = current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && isDefaultEnabled)
+                if (isEnabled != shouldEnable) {
+                    changes.add(component to if (shouldEnable)
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                }
+            }
+
+            // Always enable today's component before removing the previous one.
+            addChange(active)
+            for (dow in 0..6) for (dom in 1..31) {
+                val component = ComponentName(ctx, "it.calendar.app.Day${dom}_$dow")
+                if (component != active) addChange(component)
+            }
+            addChange(fallback, isDefaultEnabled = true)
+            if (changes.isEmpty()) return
+            if (Build.VERSION.SDK_INT >= 33) {
+                val updated = runCatching {
+                    pm.setComponentEnabledSettings(changes.map { (component, state) ->
+                        PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+                    })
+                }.isSuccess
+                if (updated) return
+            }
+            for ((component, state) in changes) {
+                // In the non-atomic fallback, do not disable the old icon if enabling the new one fails.
+                val success = runCatching {
+                    pm.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+                }.isSuccess
+                if (!success && component == active) return
             }
         }
+
         fun scheduleDayChange(ctx: Context) {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val midnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
@@ -90,6 +123,8 @@ class MainActivity : Activity() {
             val pi = PendingIntent.getBroadcast(ctx, 9911,
                 Intent(ctx, DayChangeReceiver::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            if (am.canScheduleExactAlarms() &&
+                runCatching { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, midnight, pi) }.isSuccess) return
             runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, midnight, pi) }
         }
     }
@@ -159,11 +194,16 @@ class MainActivity : Activity() {
         super.onCreate(state)
         viewMode = prefs.getString("initial_view", "month")!!
         loadLocal()
-        updateLauncherIcon(this); scheduleDayChange(this)
         hiddenCals = prefs.getStringSet("hidden", emptySet())!!.toMutableSet()
         if (Build.VERSION.SDK_INT >= 33) runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1) }
         render()
         if (prefs.getString("nc_url", null) != null) syncNextcloud(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateLauncherIcon(this)
+        scheduleDayChange(this)
     }
 
     // ---------- storage ----------

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 720 720" role="img" aria-labelledby="title">
+  <title id="title">Calendario senza data</title>
+  <defs>
+    <clipPath id="squircle" clipPathUnits="userSpaceOnUse">
+      <path d="M360 10C587 10 710 97 710 360C710 622 587 710 360 710C133 710 10 622 10 360C10 97 133 10 360 10Z"/>
+    </clipPath>
+    <linearGradient id="header" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#219a78"/>
+      <stop offset=".09" stop-color="#148b66"/>
+      <stop offset=".28" stop-color="#0e805e"/>
+      <stop offset="1" stop-color="#0d805f"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ededeb"/>
+      <stop offset=".35" stop-color="#e6e6e4"/>
+      <stop offset=".9" stop-color="#e5e5e3"/>
+      <stop offset="1" stop-color="#c5c6c3"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ddddda"/>
+      <stop offset=".45" stop-color="#edeeeb"/>
+      <stop offset=".48" stop-color="#c5c8c4"/>
+      <stop offset="1" stop-color="#bbbeba"/>
+    </linearGradient>
+    <radialGradient id="edge" cx=".49" cy=".45" r=".69">
+      <stop offset=".69" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".12"/>
+    </radialGradient>
+    <filter id="softBlur" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <path d="M0 0H720V255H0Z" fill="url(#header)"/>
+    <path d="M0 255H720V720H0Z" fill="url(#paper)"/>
+    <path d="M360 13C585 13 706 100 706 360C706 620 585 706 360 706C135 706 14 620 14 360C14 100 135 13 360 13Z" fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="8" filter="url(#softBlur)"/>
+    <path d="M360 10C587 10 710 97 710 360C710 622 587 710 360 710C133 710 10 622 10 360C10 97 133 10 360 10Z" fill="url(#edge)"/>
+    <!-- Anelli del calendario -->
+    <g fill="url(#ring)">
+      <path d="M210 203C225 203 237 214 237 229V276C237 292 226 302 211 302C202 302 198 296 198 287V219C198 208 201 203 210 203Z"/>
+      <path d="M496 203C511 203 523 214 523 229V276C523 292 512 302 497 302C488 302 484 296 484 287V219C484 208 487 203 496 203Z"/>
+    </g>
+  </g>
+</svg>

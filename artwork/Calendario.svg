@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 720 720" role="img" aria-labelledby="title">
+  <title id="title">Calendario — MER 30</title>
+  <defs>
+    <clipPath id="squircle" clipPathUnits="userSpaceOnUse">
+      <path d="M360 10C587 10 710 97 710 360C710 622 587 710 360 710C133 710 10 622 10 360C10 97 133 10 360 10Z"/>
+    </clipPath>
+    <linearGradient id="header" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#219a78"/>
+      <stop offset=".09" stop-color="#148b66"/>
+      <stop offset=".28" stop-color="#0e805e"/>
+      <stop offset="1" stop-color="#0d805f"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ededeb"/>
+      <stop offset=".35" stop-color="#e6e6e4"/>
+      <stop offset=".9" stop-color="#e5e5e3"/>
+      <stop offset="1" stop-color="#c5c6c3"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ddddda"/>
+      <stop offset=".45" stop-color="#edeeeb"/>
+      <stop offset=".48" stop-color="#c5c8c4"/>
+      <stop offset="1" stop-color="#bbbeba"/>
+    </linearGradient>
+    <radialGradient id="edge" cx=".49" cy=".45" r=".69">
+      <stop offset=".69" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".12"/>
+    </radialGradient>
+    <linearGradient id="letters" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#e5eee5"/>
+      <stop offset="1" stop-color="#f2f3eb"/>
+    </linearGradient>
+    <linearGradient id="digits" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#111411"/>
+      <stop offset="1" stop-color="#080b09"/>
+    </linearGradient>
+    <filter id="softBlur" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <path d="M0 0H720V255H0Z" fill="url(#header)"/>
+    <path d="M0 255H720V720H0Z" fill="url(#paper)"/>
+    <path d="M360 13C585 13 706 100 706 360C706 620 585 706 360 706C135 706 14 620 14 360C14 100 135 13 360 13Z" fill="none" stroke="#fff" stroke-opacity=".11" stroke-width="8" filter="url(#softBlur)"/>
+    <path d="M360 10C587 10 710 97 710 360C710 622 587 710 360 710C133 710 10 622 10 360C10 97 133 10 360 10Z" fill="url(#edge)"/>
+    <!-- Giorno della settimana: tracciati vettoriali, senza font esterni -->
+    <g fill="url(#letters)" transform="translate(-93 -75)">
+      <path d="M326 159Q326 155 331 155H348Q352 155 354 160L375 224 396 160Q398 155 403 155H420Q425 155 425 160V247H408V174L384 243Q382 248 377 248H369Q365 248 363 243L343 177V247H326Z"/>
+      <path d="M447 155H497Q500 155 500 159V170H465V192H495V206H465V233H500V247H447Z"/>
+      <path fill-rule="evenodd" d="M520 155H551C571 155 583 165 583 182C583 197 575 207 562 211L594 247H573L546 214H538V247H520ZM538 170V199H550C560 199 566 193 566 184C566 175 561 170 550 170Z"/>
+    </g>
+    <!-- Anelli del calendario -->
+    <g fill="url(#ring)">
+      <path d="M210 203C225 203 237 214 237 229V276C237 292 226 302 211 302C202 302 198 296 198 287V219C198 208 201 203 210 203Z"/>
+      <path d="M496 203C511 203 523 214 523 229V276C523 292 512 302 497 302C488 302 484 296 484 287V219C484 208 487 203 496 203Z"/>
+    </g>
+    <!-- Data -->
+    <g transform="translate(-93 -75)" fill="url(#digits)" stroke="#141713" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M287 463C308 448 329 441 354 441C396 441 430 464 430 500C430 528 411 547 388 557C418 563 437 585 437 614C437 653 410 677 355 677C328 677 304 673 285 663V636C306 647 330 651 352 650C386 649 402 635 402 610C402 584 383 569 350 569H319V542H347C376 542 396 526 396 502C396 480 380 470 352 470C334 470 317 476 304 485Q300 488 296 481L287 468Q285 465 287 463Z"/>
+      <path fill-rule="evenodd" d="M546 441C597 441 622 481 622 559C622 637 597 677 546 677C495 677 469 637 469 559C469 481 495 441 546 441ZM546 469C513 469 504 502 504 559C504 617 514 648 546 648C579 648 588 617 588 559C588 502 579 469 546 469Z"/>
+    </g>
+  </g>
+</svg>
