@@ -42,7 +42,7 @@ data class CalEvent(
     var isReminder: Boolean = false,
     var href: String = "",
     var color: Int = 0xff3b82f6.toInt(),
-    var interval: Int = 1,
+    var rule: RepeatRule = RepeatRule(),
     var lastDay: LocalDate? = null
 )
 
@@ -269,7 +269,9 @@ class MainActivity : Activity() {
             val endDate = dateOf(maxOf(e.start, e.end - 1))
             return if (!endDate.isBefore(from) && !startDate.isAfter(to)) listOf(e) else emptyList()
         }
-        return occurrenceDays(startDate, e.repeat, e.interval, e.lastDay, from, to).map { d ->
+        // Also the occurrences that began before the period and are still going on.
+        val span = java.time.temporal.ChronoUnit.DAYS.between(startDate, dateOf(maxOf(e.start, e.end - 1)))
+        return occurrenceDays(startDate, e.repeat, e.rule, e.lastDay, from.minusDays(span), to).map { d ->
             val s = msOf(d, timeOf(e.start))
             e.copy(start = s, end = s + dur)
         }
@@ -988,7 +990,7 @@ class MainActivity : Activity() {
             e.end = if (e.allDay) msOf(first.plusDays(days), LocalTime.MIDNIGHT) else e.start + length
             e.lastDay = stored.lastDay?.plusDays(moved)
         }
-        if (stored != null && stored.repeat != e.repeat) { e.interval = 1; e.lastDay = null }
+        if (stored != null && stored.repeat != e.repeat) { e.rule = RepeatRule(); e.lastDay = null }
         if (stored != null && stored.href.isNotBlank()) { updateRemote(stored, e); return }
         if (idx >= 0) events[idx] = e else events.add(e)
         saveLocal(); scheduleReminder(e); render()
@@ -1231,7 +1233,8 @@ class MainActivity : Activity() {
             notes = unescapeIcs(field("DESCRIPTION") ?: ""),
             calendar = cal.name, calendarUrl = cal.url, reminderMin = reminder,
             repeat = repeat, isReminder = false, href = href, color = cal.color,
-            interval = ruleInterval(rrule), lastDay = ruleLastDay(rrule, repeat, dateOf(start.first)))
+            rule = parseRule(rrule), lastDay = ruleLastDay(rrule, repeat,
+                dateOf(start.first).atTime(timeOf(start.first)), start.second, ZoneId.systemDefault()))
     }
 
     private fun pushEvent(e: CalEvent) {
